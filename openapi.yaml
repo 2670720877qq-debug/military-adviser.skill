@@ -1,0 +1,788 @@
+openapi: "3.0.0"
+info:
+  title: 恋爱军师（僚机）Wingman SKILL
+  description: |
+    🎖️ 一个基于 ESC（Emotional Support Conversation）助人技能理论的 AI 恋爱顾问。
+    
+    军师像你最好的兄弟一样，了解你的性格和状态，同时持续收集目标女生的信息，
+    在合适的时机给出策略建议、聊天话术、约会方案和心理支持。
+    
+    **核心能力：**
+    - 🔍 **探索阶段** — 帮你摸清对方情况，收集关键信息
+    - 💪 **安慰阶段** — 受挫时给你心理支持和信心恢复
+    - 🎯 **行动阶段** — 时机成熟时的具体追求策略
+    - 📊 **信号分析** — 基于互动记录的正负信号评估
+    - 💬 **聊天军师** — 帮你润色消息、分析对方回复
+    
+    **理论基础：** 基于清华 CoAI 实验室 ESC Framework (ACL 2021)，
+    底层为 Hill (2009) Helping Skills Theory。
+    
+    **接入方式：** 将此 openapi.yaml 导入 Coze/Dify/ChatGPT Custom Actions 即可使用。
+  version: "1.0.0"
+
+servers:
+  - url: http://localhost:3000/api/v1
+    description: 本地开发服务器
+
+tags:
+  - name: Core
+    description: 核心军师功能（汇报、观察、洞察）
+  - name: Strategy
+    description: 策略与建议
+  - name: Support
+    description: 心理支持与鼓励
+  - name: Analysis
+    description: 心理模型分析（ABI 信任 / Gottman 冲突 / IPC 互动）
+  - name: Profile
+    description: 画像管理
+
+paths:
+  /wingman/report:
+    post:
+      tags: [Core]
+      summary: 汇报进展
+      description: |
+        🎯 **核心接口** — 向军师汇报最近的情况。系统会自动：
+        1. 分析事件中的信号（积极/消极/中性）
+        2. 更新目标女生的性格画像
+        3. 判断当前所处的 ESC 阶段（探索/安慰/行动）
+        4. 返回针对性策略和追问
+      operationId: reportProgress
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportRequest"
+            example:
+              user_id: "bro_001"
+              content: "今天我们部门聚餐，她坐我旁边，主动跟我说了好几次话，还问了我周末有什么安排。后来散场的时候她跟别人都只是说拜拜，但特意回头跟我笑着说'下周见'。兄弟我觉得好像有戏？"
+              category: "report"
+      responses:
+        "201":
+          description: 军师分析结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WingmanResponse"
+
+  /wingman/observe:
+    post:
+      tags: [Core]
+      summary: 记录观察
+      description: 记录关于目标女生的零散观察，系统自动更新画像但不触发策略分析。
+      operationId: recordObservation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ObserveRequest"
+      responses:
+        "201":
+          description: 观察已记录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObserveResponse"
+
+  /wingman/insight:
+    post:
+      tags: [Core]
+      summary: 获取军师洞察
+      description: 获取当前局势的完整分析。可以附带问题，也可以不附带直接获取全局洞察。
+      operationId: getInsight
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InsightRequest"
+            example:
+              user_id: "bro_001"
+              query: "她昨天突然发了条朋友圈说什么'有些人真是让人看不懂'，这是在说谁？我该去问吗？"
+      responses:
+        "200":
+          description: 军师洞察
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WingmanResponse"
+
+  /wingman/strategy:
+    post:
+      tags: [Strategy]
+      summary: 获取追求策略
+      description: 针对特定场景获取军师的策略建议。
+      operationId: getStrategy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StrategyRequest"
+      responses:
+        "200":
+          description: 策略建议
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StrategyResponse"
+
+  /wingman/date-plan:
+    post:
+      tags: [Strategy]
+      summary: 约会方案
+      description: 基于目标女生的兴趣和当前信号，生成个性化约会方案。
+      operationId: getDatePlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatePlanRequest"
+      responses:
+        "200":
+          description: 约会推荐
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatePlanResponse"
+
+  /wingman/message-tips:
+    post:
+      tags: [Strategy]
+      summary: 聊天话术建议
+      description: 获取当前阶段的最佳聊天策略和话术建议。
+      operationId: getMessageTips
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageTipsRequest"
+      responses:
+        "200":
+          description: 聊天建议
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageTipsResponse"
+
+  /wingman/pep-talk:
+    post:
+      tags: [Support]
+      summary: 军师打气
+      description: 受挫、迷茫、需要信心时，让军师给你来一段兄弟式的鼓励。
+      operationId: getPepTalk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PepTalkRequest"
+      responses:
+        "200":
+          description: 鼓励的话
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PepTalkResponse"
+
+  /wingman/analysis/trust:
+    post:
+      tags: [Analysis]
+      summary: ABI 信任分析
+      description: |
+        📊 基于 Mayer, Davis & Schoorman (1995) 的 ABI 信任模型，
+        从能力（Ability）、善意（Benevolence）、诚信（Integrity）三个维度评估信任关系。
+      operationId: analyzeTrust
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalysisRequest"
+      responses:
+        "200":
+          description: 信任分析结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrustAnalysisResponse"
+
+  /wingman/analysis/conflict:
+    post:
+      tags: [Analysis]
+      summary: Gottman 冲突检测
+      description: |
+        ⚔️ 基于 Gottman 冲突模型的四骑士检测：
+        批评 → 蔑视 → 防卫 → 筑墙，以及洪水理论和修复尝试评估。
+      operationId: analyzeConflict
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalysisRequest"
+      responses:
+        "200":
+          description: 冲突分析结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConflictAnalysisResponse"
+
+  /wingman/analysis/ipc:
+    post:
+      tags: [Analysis]
+      summary: IPC 互动风格分析
+      description: |
+        🔄 基于人际环模型（Interpersonal Circumplex），
+        从支配性（Agency）和温暖度（Communion）两个维度分析互动风格。
+      operationId: analyzeIPC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalysisRequest"
+      responses:
+        "200":
+          description: 互动风格分析结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IPCAnalysisResponse"
+
+  /wingman/profile:
+    get:
+      tags: [Profile]
+      summary: 获取完整画像
+      description: 查看你和她双方的完整画像状态。
+      operationId: getProfile
+      parameters:
+        - name: user_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 完整画像
+
+  /wingman/update-target:
+    put:
+      tags: [Profile]
+      summary: 更新目标画像
+      description: 手动更新目标女生的信息（兴趣、偏好等）。
+      operationId: updateTargetProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTargetRequest"
+
+  /wingman/history:
+    get:
+      tags: [Profile]
+      summary: 获取互动历史
+      description: 返回最近的互动记录和策略会话。
+      operationId: getHistory
+      parameters:
+        - name: user_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: keyword
+          in: query
+          schema:
+            type: string
+
+  /wingman/probe/start:
+    post:
+      tags: [Core]
+      summary: 启动推理追问
+      description: |
+        🧠 **推理追问机制** — 启动渐进式的人格锁定流程。
+        
+        系统会分析当前目标画像的信息空白，然后逐维度提出针对性问题，
+        根据用户的回答不断缩小目标人格的不确定性。
+        
+        **工作流程：**
+        1. 调用此接口启动追问
+        2. 系统返回第一个精心设计的问题（基于最需要了解的人格维度）
+        3. 用户回答后调用 `/probe/answer` 提交答案
+        4. 系统分析答案、更新画像、返回下一个问题或追问完成
+        
+        **人格维度覆盖顺序：**
+        开放性 → 尽责性 → 外向性 → 宜人性 → 情绪稳定性 → 兴趣爱好 → 关系状态 → 信任度
+      operationId: startProbing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProbeStartRequest"
+            example:
+              user_id: "bro_001"
+      responses:
+        "200":
+          description: 追问已启动
+
+  /wingman/probe/answer:
+    post:
+      tags: [Core]
+      summary: 回答追问
+      description: 提交对上一个追问的回答，获取下一个针对性问题或追问完成的总结。
+      operationId: answerProbe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProbeAnswerRequest"
+            example:
+              user_id: "bro_001"
+              answer: "她挺喜欢尝试新东西的，上次我们公司附近新开了一家泰国菜，她第一个说要去试试。"
+      responses:
+        "200":
+          description: 追问结果
+
+  /wingman/probe/status:
+    post:
+      tags: [Core]
+      summary: 查看追问状态
+      description: 查看当前推理追问的进度、历史记录和推断结果。
+      operationId: getProbeStatus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProbeStatusRequest"
+      responses:
+        "200":
+          description: 追问状态
+
+  /wingman/probe/stop:
+    post:
+      tags: [Core]
+      summary: 停止追问
+      description: 提前终止推理追问流程。
+      operationId: stopProbing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProbeStopRequest"
+
+components:
+  schemas:
+    ReportRequest:
+      type: object
+      required: [user_id, content]
+      properties:
+        user_id:
+          type: string
+        content:
+          type: string
+          description: 汇报内容（自然语言）
+        category:
+          type: string
+          enum: [report, observation, conflict, milestone]
+          default: report
+
+    ObserveRequest:
+      type: object
+      required: [user_id, content]
+      properties:
+        user_id:
+          type: string
+        content:
+          type: string
+          description: 观察内容
+        tags:
+          type: array
+          items:
+            type: string
+
+    ObserveResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        affected_dimensions:
+          type: array
+          items:
+            type: string
+        signals_detected:
+          type: array
+          items:
+            type: object
+        message:
+          type: string
+
+    InsightRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+        query:
+          type: string
+          description: 具体想咨询的问题（可选）
+
+    WingmanResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        session_id:
+          type: string
+        stage:
+          type: string
+          enum: [exploration, comforting, action]
+        stage_label:
+          type: string
+        stage_description:
+          type: string
+        insights:
+          type: array
+          items:
+            type: string
+        tactics:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        suggested_questions:
+          type: array
+          items:
+            type: string
+        completeness:
+          type: number
+        signals:
+          $ref: "#/components/schemas/SignalAnalysis"
+        blank_spots_count:
+          type: integer
+        tone_hint:
+          type: string
+
+    SignalAnalysis:
+      type: object
+      properties:
+        positive:
+          type: integer
+        negative:
+          type: integer
+        neutral:
+          type: integer
+        ratio:
+          type: object
+          properties:
+            positive:
+              type: number
+            negative:
+              type: number
+            neutral:
+              type: number
+        assessment:
+          type: string
+          enum: [positive, caution, uncertain]
+
+    StrategyRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+        scenario:
+          type: string
+          description: 具体场景描述
+
+    StrategyResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        stage:
+          type: string
+        stage_label:
+          type: string
+        strategy:
+          type: object
+
+    DatePlanRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+        occasion:
+          type: string
+          enum: [casual, first_date, weekend, special]
+          default: casual
+        constraints:
+          type: string
+
+    DatePlanResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        occasion:
+          type: string
+        personality_insight:
+          type: string
+        signal_assessment:
+          type: string
+        recommendations:
+          type: array
+          items:
+            type: object
+            properties:
+              plan:
+                type: string
+              reasoning:
+                type: string
+              suitable_when:
+                type: string
+
+    MessageTipsRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+        context:
+          type: string
+          description: 对话上下文
+        draft_message:
+          type: string
+          description: 拟发送的消息草稿（可选，提供后会获得润色建议）
+
+    MessageTipsResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        signal_assessment:
+          type: string
+        tips:
+          type: array
+          items:
+            type: string
+        draft_advice:
+          type: string
+        golden_rule:
+          type: string
+
+    PepTalkRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+
+    PepTalkResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        stage:
+          type: string
+        pep_talk:
+          type: string
+        user_strengths:
+          type: array
+          items:
+            type: string
+
+    UpdateTargetRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+        updates:
+          type: object
+          properties:
+            name:
+              type: string
+            basic_info:
+              type: object
+            interests:
+              type: array
+              items:
+                type: string
+            preferences:
+              type: object
+
+    AnalysisRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+
+    TrustAnalysisResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        trust:
+          type: object
+          properties:
+            ability:
+              type: object
+              properties:
+                score:
+                  type: number
+                label:
+                  type: string
+            benevolence:
+              type: object
+              properties:
+                score:
+                  type: number
+                label:
+                  type: string
+            integrity:
+              type: object
+              properties:
+                score:
+                  type: number
+                label:
+                  type: string
+            overall:
+              type: number
+            confidence:
+              type: number
+            evidence_count:
+              type: integer
+        advice:
+          type: array
+          items:
+            type: string
+
+    ConflictAnalysisResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        conflict:
+          type: object
+          properties:
+            detected:
+              type: boolean
+            cascade_stage:
+              type: string
+              enum: [criticism, contempt, defensiveness, stonewalling]
+              nullable: true
+            cascade_label:
+              type: string
+            horsemen_found:
+              type: array
+              items:
+                type: string
+            flood_detected:
+              type: boolean
+            repair_attempts:
+              type: integer
+            positive_negative_ratio:
+              type: number
+        advice:
+          type: array
+          items:
+            type: string
+
+    IPCAnalysisResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        user_ipc:
+          type: object
+          properties:
+            agency:
+              type: number
+            communion:
+              type: number
+            octant:
+              type: string
+              enum: [warm-dominant, warm-submissive, cool-dominant, cool-submissive, neutral]
+            label:
+              type: string
+            confidence:
+              type: number
+        target_ipc:
+          type: object
+          properties:
+            agency:
+              type: number
+            communion:
+              type: number
+            octant:
+              type: string
+            label:
+              type: string
+            confidence:
+              type: number
+        advice:
+          type: array
+          items:
+            type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [error]
+        code:
+          type: string
+        message:
+          type: string
+
+    ProbeStartRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+
+    ProbeAnswerRequest:
+      type: object
+      required: [user_id, answer]
+      properties:
+        user_id:
+          type: string
+        answer:
+          type: string
+          description: 对上一个追问问题的回答
+
+    ProbeStatusRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+
+    ProbeStopRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string

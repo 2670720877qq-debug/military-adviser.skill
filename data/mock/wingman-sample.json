@@ -1,0 +1,135 @@
+{
+  "user_id": "bro_demo_001",
+  "profile_id": "demo-wingman-abc",
+  "created_at": "2026-05-01T00:00:00Z",
+  "updated_at": "2026-05-26T10:00:00Z",
+  "user_profile": {
+    "name": "阿杰（化名）",
+    "personality": {
+      "mbti": "ISFJ",
+      "big_five": {
+        "openness": { "score": 0.55, "confidence": 0.6, "evidence": ["喜欢摄影和旅行，但不是冒险型"] },
+        "conscientiousness": { "score": 0.75, "confidence": 0.7, "evidence": ["工作认真，但有时候太较真"] },
+        "extraversion": { "score": 0.4, "confidence": 0.7, "evidence": ["不算内向但也不是很会社交，跟熟人聊得来"] },
+        "agreeableness": { "score": 0.85, "confidence": 0.8, "evidence": ["很会照顾人，但有时候太迁就别人了"] },
+        "neuroticism": { "score": 0.6, "confidence": 0.65, "evidence": ["容易想太多，特别是感情方面"] }
+      },
+      "communication_style": { "type": "考虑型", "confidence": 0.6, "evidence": ["说话比较有分寸，但有时候太在意对方的反应了"] },
+      "confidence_level": { "score": 0.5, "confidence": 0.5, "evidence": ["平时挺自信的，但一遇到喜欢的女生就怂"] }
+    },
+    "dating_history": {
+      "experience_level": "中等",
+      "past_patterns": ["之前几段都是女生主动追他", "不会主动推进关系"],
+      "strengths": ["真诚", "细心", "可靠", "会照顾人"],
+      "weaknesses": ["容易想太多", "不太会制造暧昧", "不敢主动推进", "回消息有时太慢反而让女生觉得冷淡"]
+    },
+    "current_state": {
+      "emotional_state": "anxious",
+      "motivation": 0.7,
+      "last_updated": "2026-05-26T09:00:00Z"
+    }
+  },
+  "target_profile": {
+    "name": "小鹿（化名）",
+    "basic_info": { "age": "26", "occupation": "设计师", "zodiac": "双鱼座", "mbti": "ENFP" },
+    "personality_clues": {
+      "big_five": {
+        "openness": { "score": 0.8, "confidence": 0.7, "evidence": ["喜欢看独立电影", "爱逛各种展览", "对新鲜事物很感兴趣"] },
+        "conscientiousness": { "score": 0.45, "confidence": 0.5, "evidence": ["经常迟到5-10分钟", "但重要的事情会认真对待"] },
+        "extraversion": { "score": 0.7, "confidence": 0.75, "evidence": ["部门聚会总是很活跃", "跟谁都能聊两句", "朋友圈经常发"] },
+        "agreeableness": { "score": 0.7, "confidence": 0.6, "evidence": ["会帮同事带吃的", "别人找她帮忙一般不会拒绝"] },
+        "neuroticism": { "score": 0.4, "confidence": 0.45, "evidence": ["很少看到她焦虑", "做事挺随性的不纠结"] }
+      }
+    },
+    "interests": ["摄影", "咖啡", "独立电影", "逛展览", "旅行"],
+    "known_preferences": {
+      "food": ["日料", "意大利菜", "甜点"],
+      "activities": ["看展", "手作市集", "爬山"],
+      "music": ["R&B", "Jazz", "独立音乐"],
+      "movies": ["文艺片", "纪录片"],
+      "other": ["喜欢小动物", "家里养了猫"]
+    },
+    "signals_observed": {
+      "positive": [
+        "上班经常找阿杰说话，频率明显高于其他男同事",
+        "下雨天主动问阿杰要不要一起打车",
+        "聚餐后特意跟阿杰说下周见",
+        "阿杰发的朋友圈几乎每条都点赞"
+      ],
+      "negative": [],
+      "neutral": [
+        "没明确表示过喜欢",
+        "也会跟其他同事说说笑笑"
+      ]
+    },
+    "relationship_status": { "current": "同事以上朋友未满", "confidence": 0.5, "evidence": ["有暧昧迹象但没捅破窗户纸"] },
+    "_inferred_love_language": "quality_time",
+    "_love_language_confidence": 0.35
+  },
+  "interaction_log": [
+    {
+      "id": "int-001",
+      "timestamp": "2026-05-20T12:00:00Z",
+      "category": "report",
+      "content": "中午吃饭她主动端着餐盘坐到我旁边，说'一个人吃啊？一起吧'。聊了很多关于最近那个新开的咖啡展，她说想去但一直没时间去。",
+      "outcome": null,
+      "signals": [{ "type": "positive", "evidence": "主动坐到旁边一起吃饭" }],
+      "user_emotional_state": "confident"
+    },
+    {
+      "id": "int-002",
+      "timestamp": "2026-05-22T18:30:00Z",
+      "category": "report",
+      "content": "下班的时候下雨了，我没带伞，她主动说'我带了，一起走到地铁站吧'，路上聊了十几分钟，她问了我好多问题——喜欢什么电影、周末一般干嘛之类的。",
+      "outcome": null,
+      "signals": [{ "type": "positive", "evidence": "主动邀请共伞、主动问私人问题" }],
+      "user_emotional_state": "confident"
+    },
+    {
+      "id": "int-003",
+      "timestamp": "2026-05-24T14:00:00Z",
+      "category": "report",
+      "content": "周六我发了条朋友圈'周末就适合找个好看的电影窝在家里'，5分钟后她就评论了'什么电影？推荐一下？'我回了一部她之前提过想看的，她说'居然还记得！'然后我们在评论区聊了几句。",
+      "outcome": null,
+      "signals": [{ "type": "positive", "evidence": "秒评朋友圈、说'居然还记得'" }],
+      "user_emotional_state": "confident"
+    },
+    {
+      "id": "int-004",
+      "timestamp": "2026-05-25T20:00:00Z",
+      "category": "report",
+      "content": "今天想约她周末去看那个咖啡展，但话到嘴边又咽回去了。我怕被拒绝，万一是我想多了怎么办？兄弟我是不是太怂了？",
+      "outcome": null,
+      "signals": [],
+      "user_emotional_state": "anxious"
+    }
+  ],
+  "strategy_sessions": [
+    {
+      "id": "sess-001",
+      "timestamp": "2026-05-25T20:05:00Z",
+      "query": "想约她但又不敢",
+      "stage": "action",
+      "strategy": {
+        "stage": "action",
+        "tone": "confident",
+        "insights": [
+          "她喜欢咖啡和展览——这是非常明确的切入点",
+          "信号分析：积极信号占比很高，整体评估乐观"
+        ],
+        "tactics": [
+          "趁热打铁——她刚说了想去咖啡展，这就是你最好的切入点",
+          "约的语式：'上次你说想去的那个咖啡展，这周末我有空，要不要一起去？'——自然、没有压力、有具体目标"
+        ],
+        "warnings": [],
+        "suggested_questions": [
+          "周末她回复你了吗？态度怎么样？"
+        ]
+      }
+    }
+  ],
+  "blank_spots": {
+    "user": ["user_profile.personality"],
+    "target": ["personality.neuroticism", "interests", "relationship_status"]
+  }
+}

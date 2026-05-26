@@ -1,0 +1,13 @@
+node_modules/
+.env
+*.db
+data/users/
+data/memories/
+.DS_Store
+dist/
+docs/
+__pycache__/
+*.pyc
+tests/*_chat*.txt
+tests/parsed_*.txt
+tests/report.*

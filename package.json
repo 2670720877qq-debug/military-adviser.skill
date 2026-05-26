@@ -1,0 +1,30 @@
+{
+  "name": "wingman-military-adviser",
+  "version": "1.0.0",
+  "description": "恋爱军师（僚机）SKILL — 一个基于 ESC 助人技能理论的 AI 追求顾问。了解你、了解她，像好兄弟一样帮你分析局势、制定策略、提供鼓励。",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node tests/run.js"
+  },
+  "keywords": [
+    "ai-plugin",
+    "openai-plugin",
+    "wingman",
+    "dating-advisor",
+    "emotional-support",
+    "helping-skills-theory",
+    "love-strategist"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.0",
+    "uuid": "^10.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
