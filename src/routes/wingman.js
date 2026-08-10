@@ -119,16 +119,16 @@ router.post('/pep-talk', (req, res) => {
 
     const pepTalks = {
       exploration: [
-        '兄弟，每一个好的开始都源于充分的了解。你现在做的不是"等待"，而是"准备"。兵法讲究知己知彼，你现在正在做的恰恰是最重要的一步。',
-        '别着急，诸葛亮出山之前也种了好几年地。把情况摸清楚了，后面自然水到渠成。'
+        '每一个好的开始都源于坦诚了解。先确认彼此是否愿意继续接触，不需要急着推进。',
+        '别着急，把事实和自己的期待分开看清楚，下一步会更稳。'
       ],
       comforting: [
-        '听着，被拒绝不丢人，不敢尝试才丢人。你至少迈出了那一步，很多人连这一步都迈不出。而且你想想，你真的那么差吗？不是。你是一个有自己想法、有自己价值的人。她没接受不代表你不行，可能是时机不对、方式不对、或者单纯不是对的人。军师不是在安慰你，是在说事实。',
-        '你有没有想过，你现在遇到的这点事，十年后回头看可能就是一个有趣的回忆？深呼吸，调整一下，我们重新出发。'
+        '被拒绝会难受，但这不否定你的价值。尊重对方的选择，也给自己一点恢复的空间。',
+        '先深呼吸，不必马上做下一步决定。等情绪稳定后，再把注意力放回自己的生活。'
       ],
       action: [
-        '兄弟，时机到了就不要犹豫。你准备的已经够多了，再等下去黄花菜都凉了。你不是一个人在战斗——你的性格、你的经历、你要说的话，我这边都记着呢。放手去做，无论结果如何，军师都在。',
-        '记住一句话：即使打不赢，气势不能输。你已经做了充分的准备，现在缺的就是临门一脚。上吧，兄弟！'
+        '信息已经比较充分，可以坦诚发出一次清晰、低压力的邀请，并让对方自由选择。',
+        '行动不等于施压。表达自己的想法，接受任何答案，这就是成熟的推进。'
       ]
     };
 
@@ -167,14 +167,14 @@ router.post('/date-plan', (req, res) => {
 
     if (interests.length > 0) {
       plans.push({
-        plan: `从她的兴趣入手：她喜欢${interests.slice(0, 2).join('和')}。找一个跟这个相关的活动或展览，不是正式约会，就"刚好看到有个XXX，要不要去看看"。自然、不给她压力。`,
+        plan: `从对方的兴趣入手：对方喜欢${interests.slice(0, 2).join('和')}。找一个跟这个相关的活动或展览，不是正式约会，就"刚好看到有个XXX，要不要去看看"。自然、不给对方压力。`,
         reasoning: '从共同兴趣切入是最自然的约会方式，对方不会有被逼的感觉。',
         suitable_when: '关系还处于初期，想进一步拉近距离'
       });
     }
 
     plans.push({
-      plan: '安排一次轻松的活动：下午茶 + 散步。下午茶的节奏慢，氛围轻松，可以好好聊天。结束后散步可以延长时间，还能自然地产生一些不经意的身体接触（过马路拉一下手臂之类的）。',
+      plan: '安排一次轻松的活动：下午茶 + 散步。下午茶节奏慢、方便交流；是否延长活动由双方当场意愿决定。任何身体接触都要先确认对方愿意。',
       reasoning: '下午茶比晚餐的压力小很多，而且有自然的时间限制——对方不用担心要待很久。',
       suitable_when: '任何阶段都适用，尤其是初期到中期'
     });
@@ -189,9 +189,9 @@ router.post('/date-plan', (req, res) => {
 
     if (signals.assessment === 'uncertain') {
       plans.push({
-        plan: '试探性约会：约一个群体活动。比如"周末几个朋友一起去XX，你要不要也来？"降低她的心理压力，同时观察她在有你在场的社交环境中的表现。',
-        reasoning: '群体活动压力最小，如果她愿意来本身就是好信号。同时你可以观察她是不是会特意跟你互动。',
-        suitable_when: '不确定对方态度，需要安全的方式测试'
+        plan: '低压力邀请：可以邀请对方参加公开的群体活动，例如“周末几个朋友一起去 XX，你有兴趣吗？”明确表示拒绝也完全没关系。',
+        reasoning: '群体活动的承诺成本较低，也给双方保留自然退出的空间。',
+        suitable_when: '不确定对方态度，希望发出一次尊重边界的邀请'
       });
     }
 
@@ -221,18 +221,18 @@ router.post('/message-tips', (req, res) => {
 
     let tips = [];
     const generalTips = [
-      '不要秒回——不是让你故意不理她，而是给自己一点时间想好怎么回。',
-      '多用开放式问题——不要用"嗯""哦""好的"这种终结性回复。问她一个需要她回答的问题。',
+      '按自然节奏回复，不必故意秒回或故意拖延；需要思考时就坦然晚一点回复。',
+      '多用开放式问题——不要用"嗯""哦""好的"这种终结性回复。问对方一个需要对方回答的问题。',
       '制造轻松感——如果对话氛围太重，发一个有趣的表情包或者分享一个好笑的东西来破冰。',
-      '真诚比技巧重要——不要说违心的话，她能感觉到。真诚的笨拙比油滑的完美更有吸引力。'
+      '真诚比技巧重要——不要说违心的话，对方能感觉到。真诚的笨拙比油滑的完美更有吸引力。'
     ];
 
     if (signals.assessment === 'positive') {
-      tips.push('目前信号积极，可以适当增加互动的频率和亲密度。偶尔可以用一些稍微暧昧的语气试探。');
+      tips.push('目前信号积极，可以坦诚增加互动，但每次推进都要给对方明确的选择空间。');
       tips.push('在合适的时机，可以发一些只属于你们两个的"内部梗"——这能快速拉近心理距离。');
     } else if (signals.assessment === 'caution') {
-      tips.push('信号不太理想，建议减少聊天频率。保持存在感，但不要主动找话题。让她来适应你的节奏。');
-      tips.push('如果她回复冷淡，不要追问、不要抱怨、不要发小作文。最好的回应是：正常的间隔时间后，换一个新话题。');
+      tips.push('信号不太理想，建议停止推进并给对方空间，不要通过维持存在感施加压力。');
+      tips.push('如果对方持续冷淡、回避或明确拒绝，不要追问、抱怨或换话题继续尝试。接受边界并停止联系。');
     } else {
       tips.push('关系还处于不确定性阶段，保持轻松愉快的氛围最重要。不要表白、不要给压力。');
     }
@@ -255,10 +255,27 @@ router.post('/message-tips', (req, res) => {
       signal_assessment: signals.assessment,
       tips,
       draft_advice: draftAdvice || null,
-      golden_rule: '兄弟，记住：话不投机半句多，话若投机一句就够。不是你说得越多越好，而是说到点子上。'
+      golden_rule: '真诚表达一次，给对方充分选择；明确拒绝后就停止推进。'
     });
   } catch (err) {
     console.error('Message-tips error:', err);
+    res.status(500).json({ status: 'error', code: 'INTERNAL_ERROR', message: err.message });
+  }
+});
+
+router.get('/export', (req, res) => {
+  try {
+    const { user_id } = req.query;
+    if (!user_id) {
+      return res.status(400).json({ status: 'error', code: 'MISSING_FIELDS', message: 'user_id 为必填字段' });
+    }
+    const data = storage.exportUser(user_id);
+    if (!data) {
+      return res.status(404).json({ status: 'error', code: 'PROFILE_NOT_FOUND', message: '画像不存在' });
+    }
+    res.json({ status: 'success', data });
+  } catch (err) {
+    console.error('Export error:', err);
     res.status(500).json({ status: 'error', code: 'INTERNAL_ERROR', message: err.message });
   }
 });
@@ -296,6 +313,20 @@ router.get('/profile', (req, res) => {
     });
   } catch (err) {
     console.error('Profile error:', err);
+    res.status(500).json({ status: 'error', code: 'INTERNAL_ERROR', message: err.message });
+  }
+});
+
+router.delete('/profile', (req, res) => {
+  try {
+    const { user_id } = req.query;
+    if (!user_id) {
+      return res.status(400).json({ status: 'error', code: 'MISSING_FIELDS', message: 'user_id 为必填字段' });
+    }
+    const deleted = storage.deleteUser(user_id);
+    res.json({ status: 'success', deleted });
+  } catch (err) {
+    console.error('Delete profile error:', err);
     res.status(500).json({ status: 'error', code: 'INTERNAL_ERROR', message: err.message });
   }
 });
@@ -465,7 +496,7 @@ router.post('/analysis/ipc', (req, res) => {
 function getTrustAdvice(trust) {
   const advice = [];
   if (trust.ability < 0.4) advice.push('建议在合适场合自然展示你的专长和能力');
-  if (trust.benevolence < 0.4) advice.push('建议在小事上多用心，让她感受到你的真诚关怀');
+  if (trust.benevolence < 0.4) advice.push('建议在小事上多用心，让对方感受到你的真诚关怀');
   if (trust.integrity < 0.4) advice.push('建议做到言出必行，建立可靠的印象');
   if (advice.length === 0) advice.push('信任基础不错，继续保持');
   return advice;
@@ -490,7 +521,7 @@ function getConflictAdvice(cp) {
     advice.push('冲突还在可控范围，建议用"我感觉…"的方式表达需求，避免"你总是…"的指责句式');
   }
   if (cp.flood_detected) advice.push('你正处于情绪洪水状态，建议先让自己冷静下来再做决策');
-  if (cp.positive_negative_ratio < 1.0) advice.push('积极互动严重不足，先增加不经意的正面接触再谈正式话题');
+  if (cp.positive_negative_ratio < 1.0) advice.push('积极互动严重不足，先通过双方自愿的积极沟通改善氛围，再谈正式话题');
   return advice;
 }
 

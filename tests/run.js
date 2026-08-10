@@ -1,6 +1,7 @@
 const http = require('http');
+const { createApp } = require('../src/app');
 
-const BASE_URL = 'http://localhost:3000';
+let BASE_URL;
 const USER_ID = 'bro_test_' + Date.now();
 
 function request(method, path, body = null) {
@@ -28,6 +29,12 @@ function request(method, path, body = null) {
 }
 
 async function runTests() {
+  const app = createApp();
+  const server = await new Promise((resolve) => {
+    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+  });
+  BASE_URL = `http://127.0.0.1:${server.address().port}`;
+
   console.log('=== 恋爱军师 Wingman SKILL - 测试套件 ===\n');
   let passed = 0, failed = 0;
 
@@ -255,7 +262,8 @@ async function runTests() {
   });
 
   console.log(`\n=== 测试结果: ${passed} 通过, ${failed} 失败 ===\n`);
-  process.exit(failed > 0 ? 1 : 0);
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  if (failed > 0) process.exitCode = 1;
 }
 
 runTests().catch(err => {

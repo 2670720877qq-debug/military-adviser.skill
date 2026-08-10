@@ -1,54 +1,24 @@
-const express = require('express');
-const cors = require('cors');
-const path = require('path');
-const wingmanRoutes = require('./routes/wingman');
+const { createApp } = require('./app');
 
-const app = express();
+const app = createApp();
 const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || '127.0.0.1';
 
-app.use(cors());
-app.use(express.json());
-
-app.use('/api/v1/wingman', wingmanRoutes);
-
-app.get('/openapi.yaml', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'openapi.yaml'));
-});
-
-app.get('/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    service: 'wingman-military-adviser',
-    version: '1.0.0',
-    description: '恋爱军师（僚机）SKILL — 基于 ESC 助人技能理论的 AI 恋爱顾问'
-  });
-});
-
-app.use((req, res) => {
-  res.status(404).json({
-    status: 'error',
-    code: 'NOT_FOUND',
-    message: `路由 ${req.method} ${req.path} 不存在`
-  });
-});
-
-app.use((err, req, res, next) => {
-  console.error('Unhandled error:', err);
-  res.status(500).json({ status: 'error', code: 'INTERNAL_ERROR', message: '服务器内部错误' });
-});
-
-app.listen(PORT, () => {
+if (require.main === module) {
+  app.listen(PORT, HOST, () => {
   console.log(`
 ╔══════════════════════════════════════════════════════╗
-║    🎖️  恋爱军师（僚机）SKILL v1.0.0              ║
+║    恋爱军师本地工具 v3.0.0                          ║
 ║    基于 ESC 助人技能理论 | Hill (2009)              ║
-║    知彼知己，百战不殆                                ║
+║    默认内存存储，仅监听本机                          ║
 ║                                                      ║
-║    Server:   http://localhost:${PORT}                    ║
-║    OpenAPI:  http://localhost:${PORT}/openapi.yaml          ║
-║    Health:   http://localhost:${PORT}/health               ║
+║    Server:   http://${HOST}:${PORT}                    ║
+║    OpenAPI:  http://${HOST}:${PORT}/openapi.yaml       ║
+║    Health:   http://${HOST}:${PORT}/health             ║
 ╚══════════════════════════════════════════════════════╝
   `);
-});
+  });
+}
 
 module.exports = app;
+module.exports.createApp = createApp;

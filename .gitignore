@@ -11,3 +11,4 @@ __pycache__/
 tests/*_chat*.txt
 tests/parsed_*.txt
 tests/report.*
+graphify-out/

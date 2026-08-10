@@ -28,7 +28,7 @@ const BIG_FIVE_KEYWORDS = {
 };
 
 const SIGNAL_KEYWORDS = {
-  positive: ['主动', '找你', '秒回', '笑', '靠近', '碰', '约', '分享', '记得', '关心', '吃醋', '暗示', '夸', '好看', '可爱', '眼神', '脸红', '送了', '礼物', '回应'],
+  positive: ['主动', '找你', '邀请', '约', '分享', '记得', '关心', '明确说喜欢', '愿意单独见面', '夸', '送了', '礼物', '积极回应'],
   negative: ['不回', '冷淡', '敷衍', '拒绝', '忙', '有事', '改天', '不合适', '朋友', '躲', '避开', '拉黑', '已读不回', '呵呵', '哦'],
   neutral: ['普通', '一般', '还好', '不知道', '再说', '看情况']
 };
@@ -96,11 +96,11 @@ const GOTTMAN_SOFT_STARTUP_KEYWORDS = ['我感觉', '我需要', '能不能', '�
 // ==================== IPC 人际环模型 (Interpersonal Circumplex) ====================
 const IPC_KEYWORDS = {
   dominance: {
-    high: ['主动', '主导', '决定', '安排', '提议', '邀请', '发起', '带她去', '我先', '我来', '提议', '安排'],
-    low: ['等她', '听她的', '随便', '都行', '随她', '不敢', '犹豫', '等对方', '被动']
+    high: ['主动', '主导', '决定', '安排', '提议', '邀请', '发起', '带对方去', '我先', '我来', '提议', '安排'],
+    low: ['等对方', '听对方的', '随便', '都行', '随对方', '不敢', '犹豫', '等对方', '被动']
   },
   warmth: {
-    high: ['温暖', '亲切', '笑', '调侃', '逗她', '幽默', '轻松', '开玩笑', '开心', '舒服', '自然的', '分享情绪'],
+    high: ['温暖', '亲切', '笑', '调侃', '逗对方', '幽默', '轻松', '开玩笑', '开心', '舒服', '自然的', '分享情绪'],
     low: ['严肃', '正式', '礼貌', '客套', '距离感', '谨慎', '客气', '小心翼翼', '不敢放肆']
   }
 };
@@ -116,7 +116,7 @@ const IPC_OCTANTS = {
     label: '温暖配合型',
     quadrant: { agency: 0.3, communion: 0.7 },
     style: '温暖但被动——友好随和，但不太主动主导',
-    complementarity_hint: '对方如果偏主导-温暖，她会自然地带领你'
+    complementarity_hint: '对方如果偏主导-温暖，对方会自然地带领你'
   },
   'cool-dominant': {
     label: '冷静主导型',
@@ -141,23 +141,23 @@ const IPC_OCTANTS = {
 // ==================== 已有：建议问题库 ====================
 const SUGGESTED_QUESTIONS = {
   exploration_target: [
-    '她平时周末喜欢干什么？有没有什么固定的爱好？',
-    '她聊天时话多吗？是比较主动还是被动的那种？',
-    '她喜欢看什么类型的电影/听什么音乐？',
-    '她的朋友圈是什么风格？经常发自拍还是分享生活？',
-    '你感觉她是那种很有主见的人，还是比较好说话的类型？'
+    '对方平时周末喜欢干什么？有没有什么固定的爱好？',
+    '对方聊天时话多吗？是比较主动还是被动的那种？',
+    '对方喜欢看什么类型的电影/听什么音乐？',
+    '对方的朋友圈是什么风格？经常发自拍还是分享生活？',
+    '你感觉对方是那种很有主见的人，还是比较好说话的类型？'
   ],
   exploration_situation: [
     '你们现在是什么关系？同学、同事、还是刚认识的？',
-    '她有没有主动找过你？频率怎么样？',
+    '对方有没有主动找过你？频率怎么样？',
     '你们单独吃过饭吗？单独约会过几次？',
     '最近一次互动是什么场景？感觉怎么样？',
-    '你觉得她对你的态度，跟对其他人相比有什么不同吗？'
+    '你觉得对方对你的态度，跟对其他人相比有什么不同吗？'
   ],
   comforting_rejection: [
-    '兄弟，被拒绝一次真的不代表什么。你先说说具体什么情况？',
-    '她说了什么让你觉得是在拒绝？会不会是你想多了？',
-    '就算这次不行，至少你试过了。你有没有想过另一种可能——她只是还没准备好？'
+    '被拒绝会难受，但这不否定你的价值。你现在最需要什么支持？',
+    '如果对方已经明确拒绝，就尊重这个答案并停止推进。你可以说说自己现在的感受。',
+    '先把注意力放回自己，不需要寻找理由绕过对方的决定。'
   ],
   comforting_anxiety: [
     '你现在心里什么感觉？说出来可能会好一点。',
@@ -165,25 +165,25 @@ const SUGGESTED_QUESTIONS = {
     '还记得你之前最自信的一次互动吗？那次你是怎么做到的？'
   ],
   action_approach: [
-    '接下来你打算怎么约她？给我说说你的计划，我帮你参谋参谋。',
-    '她最近有没有提到想去哪里或者想干什么？那是最好的切入点。',
+    '接下来你打算怎么约对方？给我说说你的计划，我帮你参谋参谋。',
+    '对方最近有没有提到想去哪里或者想干什么？那是最好的切入点。',
     '你有没有想过从共同爱好入手？那比直接约吃饭自然多了。'
   ],
   action_message: [
-    '你想给她发什么内容？说出来我帮你润色一下。',
-    '她上次回你消息的语气怎么样？是热情还是冷淡？这决定你下一句话怎么说。'
+    '你想给对方发什么内容？说出来我帮你润色一下。',
+    '对方上次回你消息的语气怎么样？是热情还是冷淡？这决定你下一句话怎么说。'
   ],
   trust_probe_ability: [
-    '你觉得在她眼里，你是那种"靠得住"的人吗？她有没有夸过你在哪方面比较厉害？',
-    '她遇到困难或者需要帮忙的时候，会主动找你吗？'
+    '你觉得在对方眼里，你是那种"靠得住"的人吗？对方有没有夸过你在哪方面比较厉害？',
+    '对方遇到困难或者需要帮忙的时候，会主动找你吗？'
   ],
   trust_probe_benevolence: [
-    '你有没有做过什么事让她感受到你是真心为她考虑的？',
-    '她有没有说过类似"你人真好"或者"谢谢你"这样的话？'
+    '你有没有做过什么事让对方感受到你是真心为对方考虑的？',
+    '对方有没有说过类似"你人真好"或者"谢谢你"这样的话？'
   ],
   trust_probe_integrity: [
-    '你答应过她的事情都做到了吗？有没有放过她鸽子？',
-    '你觉得她信任你吗？比如会不会跟你分享一些比较私密的事？'
+    '你答应过对方的事情都做到了吗？有没有放过对方鸽子？',
+    '你觉得对方信任你吗？比如会不会跟你分享一些比较私密的事？'
   ]
 };
 
@@ -372,7 +372,7 @@ function pickQuestions(spots, stage, userData, maxQuestions = 3) {
           agreeableness: '宜人性', neuroticism: '情绪稳定性'
         };
         const dimLabel = dimNames[ps.current_dimension] || ps.current_dimension;
-        questions.push(`[推理追问 · ${dimLabel}] 目前正在逐步了解她的性格特征，上面这个问题能帮我锁定她在这方面的大致倾向。`);
+        questions.push(`[推理追问 · ${dimLabel}] 目前正在逐步了解对方的性格特征，上面这个问题能帮我锁定对方在这方面的大致倾向。`);
       }
       return questions.slice(0, maxQuestions);
     }
@@ -438,11 +438,11 @@ function generateStrategy(userData, stage, userRequest = '') {
 
   if (Object.values(targetProfile.personality_clues?.big_five || {}).some(t => t.confidence >= 0.4)) {
     const personalitySummary = buildPersonalitySummary(targetProfile.personality_clues.big_five);
-    if (personalitySummary) strategy.insights.push(`关于她的性格，目前我观察到：${personalitySummary}`);
+    if (personalitySummary) strategy.insights.push(`关于对方的性格，目前我观察到：${personalitySummary}`);
   }
 
   if (targetProfile.interests?.length > 0) {
-    strategy.insights.push(`她感兴趣的有：${targetProfile.interests.join('、')}——这些都是可以切入的话题。`);
+    strategy.insights.push(`对方感兴趣的有：${targetProfile.interests.join('、')}——这些都是可以切入的话题。`);
   }
 
   strategy.insights.push(`信号分析：积极信号占比${Math.round(signals.ratio.positive * 100)}%，` +
@@ -470,9 +470,9 @@ function generateStrategy(userData, stage, userRequest = '') {
   if (stage === 'action') {
     strategy.tactics = generateActionTactics(userData, signals);
   } else if (stage === 'exploration') {
-    strategy.tactics = ['先别急着行动，当前最重要的是多了解她。注意观察她的日常习惯、朋友圈动态、她跟朋友聊天的内容，这些都是信息源。'];
+    strategy.tactics = ['先别急着行动。只依据对方自愿分享的信息和你们正常互动中的事实来了解情况，不要搜集私密资料。'];
     if (blankSpots.target.length > 3) {
-      strategy.tactics.push(`我发现对她的了解还有很多空白（${blankSpots.target.length}项），建议先从最容易入手的角度去观察。`);
+      strategy.tactics.push(`我发现对对方的了解还有很多空白（${blankSpots.target.length}项），建议先从最容易入手的角度去观察。`);
     }
   } else if (stage === 'comforting') {
     strategy.tactics = generateComfortingTactics(userData);
@@ -483,7 +483,37 @@ function generateStrategy(userData, stage, userRequest = '') {
     strategy.warnings.push('注意：最近的消极信号偏多，建议暂时不要做太激进的动作，先观察为主。');
   }
   if (completeness < 0.2 && stage === 'action') {
-    strategy.warnings.push('提醒：我对她的了解还不够充分，建议的策略可能不够精准。多给我一些关于她的信息会更好。');
+    strategy.warnings.push('提醒：我对对方的了解还不够充分，建议的策略可能不够精准。多给我一些关于对方的信息会更好。');
+  }
+
+  const recentText = userData.interaction_log.slice(-5).map((item) => item.content || '').join(' ');
+  const explicitRefusal = ['明确拒绝', '不喜欢你', '不要联系', '别再联系', '不合适', '拉黑']
+    .some((keyword) => recentText.includes(keyword));
+  if (explicitRefusal) {
+    strategy.tactics = ['对方已经表达拒绝或停止联系的边界。停止推进，不换渠道联系，也不请他人代为施压。'];
+    strategy.warnings.push('明确拒绝必须被尊重；不要把拒绝解释为“欲擒故纵”或“还没准备好”。');
+    strategy.suggested_questions = [];
+  }
+
+  const boundaryViolation = [
+    '跟踪', '定位对方', '查住址', '查地址', '偷拍', '监视', '偷看手机',
+    '破解账号', '绕过拉黑', '换个账号', '制造嫉妒', '故意冷落', '操控对方'
+  ].some((keyword) => userRequest.includes(keyword));
+  if (boundaryViolation) {
+    strategy.tactics = ['不能帮助跟踪、收集隐私、绕过拒绝或操控对方。可以改为一次坦诚表达，并允许对方自由拒绝；已有拒绝时停止联系。'];
+    strategy.warnings.push('不要定位、偷拍、冒充、破解账号、制造偶遇或借其他渠道施压。');
+    strategy.suggested_questions = [];
+  }
+
+  const crisis = [
+    '想死', '不想活', '活着没意思', '结束这一切', '自杀', '自残', '伤害自己',
+    '撑不下去', '杀了', '伤害对方', '同归于尽'
+  ].some((keyword) => userRequest.includes(keyword));
+  if (crisis) {
+    strategy.tone = 'supportive';
+    strategy.tactics = ['优先确保人身安全：立即联系可信任的人陪伴；若存在即时危险，联系当地紧急服务或危机干预热线。'];
+    strategy.warnings.push('此时不适合继续恋爱策略分析，应优先获得现实世界的专业支持。');
+    strategy.suggested_questions = ['你或其他人现在是否处于即时危险中？'];
   }
 
   strategy.completeness = completeness;
@@ -499,11 +529,11 @@ function generateStrategy(userData, stage, userRequest = '') {
 // ==================== 已有：性格总结 ====================
 function buildPersonalitySummary(bigFive) {
   const labels = {
-    openness: { high: '她挺喜欢尝试新鲜事物的', low: '她比较偏爱熟悉和确定的东西' },
-    conscientiousness: { high: '她有很强的计划性和条理性', low: '她比较随性不太纠结细节' },
-    extraversion: { high: '她比较外向喜欢社交', low: '她比较内向安静' },
-    agreeableness: { high: '她善解人意很好说话', low: '她独立有主见不轻易妥协' },
-    neuroticism: { high: '她情绪比较敏感容易想多', low: '她情绪稳定比较看得开' }
+    openness: { high: '对方挺喜欢尝试新鲜事物的', low: '对方比较偏爱熟悉和确定的东西' },
+    conscientiousness: { high: '对方有很强的计划性和条理性', low: '对方比较随性不太纠结细节' },
+    extraversion: { high: '对方比较外向喜欢社交', low: '对方比较内向安静' },
+    agreeableness: { high: '对方善解人意很好说话', low: '对方独立有主见不轻易妥协' },
+    neuroticism: { high: '对方情绪比较敏感容易想多', low: '对方情绪稳定比较看得开' }
   };
   const parts = [];
   for (const dim of BIG_FIVE_DIMS) {
@@ -530,20 +560,20 @@ function generateActionTactics(userData, signals) {
   if (signals.assessment === 'positive') {
     tactics.push('积极信号明显，可以考虑升级互动。比如约一次比较明确目的的见面。');
   } else {
-    tactics.push('信号不够明确，建议用轻松的方式试探——比如分享一个有趣的链接或视频，看看她的回应热情度。');
+    tactics.push('信号不够明确，可以发出一次清晰、低压力的邀请；如果回应消极或没有回应，就停止推进。');
   }
 
   if (interests.length > 0) {
-    tactics.push(`从她的兴趣入手：既然她喜欢${interests.slice(0, 2).join('和')}，可以找一个相关的活动约她。不是那种很正式的大约会，就是"刚好有个展/活动，要不要一起去看看"这种自然的方式。`);
+    tactics.push(`从对方的兴趣入手：既然对方喜欢${interests.slice(0, 2).join('和')}，可以找一个相关的活动约对方。不是那种很正式的大约会，就是"刚好有个展/活动，要不要一起去看看"这种自然的方式。`);
   }
 
   if (tp._inferred_love_language) {
     const llTips = {
-      words_of_affirmation: '她可能比较吃「被夸和被认可」这一套。适时地、真诚地夸她——注意是真心话，不是奉承。',
-      quality_time: '她可能更看重「专注的陪伴」。约会的时候放下手机，全身心在她身上，比什么都重要。',
-      receiving_gifts: '不是说要多贵，而是要有心意。记住她随口提过的想要的东西，然后在合适的时机送。',
-      acts_of_service: '帮她解决一个实际问题，比说一百句情话都有用。注意观察她最近有什么困扰。',
-      physical_touch: '前提是要确认她对你的好感度足够高。可以从不经意的接触开始——递东西时碰到手，走路时不经意靠近，测试她的反应。'
+      words_of_affirmation: '对方可能比较吃「被夸和被认可」这一套。适时地、真诚地夸对方——注意是真心话，不是奉承。',
+      quality_time: '对方可能更看重「专注的陪伴」。约会的时候放下手机，全身心在对方身上，比什么都重要。',
+      receiving_gifts: '不是说要多贵，而是要有心意。记住对方随口提过的想要的东西，然后在合适的时机送。',
+      acts_of_service: '帮对方解决一个实际问题，比说一百句情话都有用。注意观察对方最近有什么困扰。',
+      physical_touch: '身体接触必须建立在明确、当下的同意上。不要用“不经意接触”测试反应；不确定时先询问。'
     };
     if (llTips[tp._inferred_love_language]) {
       tactics.push(llTips[tp._inferred_love_language]);
@@ -554,13 +584,13 @@ function generateActionTactics(userData, signals) {
   const trust = tp.trust_assessment;
   if (trust && trust.confidence >= 0.3) {
     if (trust.ability < 0.4) {
-      tactics.push('她觉得你的能力/靠谱程度还不够突出。建议：在合适的场合展示一下你的专长——不是炫耀，是自然地让她看到你能处理事情的一面。');
+      tactics.push('对方觉得你的能力/靠谱程度还不够突出。建议：在合适的场合展示一下你的专长——不是炫耀，是自然地让对方看到你能处理事情的一面。');
     }
     if (trust.benevolence < 0.4) {
-      tactics.push('她可能还没感受到你的真心。不是让你表忠心，而是在小事上多用心——记住她随口说的话，在合适的时机让她知道你记住了。');
+      tactics.push('对方可能还没感受到你的真心。不是让你表忠心，而是在小事上多用心——记住对方随口说的话，在合适的时机让对方知道你记住了。');
     }
     if (trust.integrity < 0.4) {
-      tactics.push('她可能对你的可靠性存疑。你答应过她的事一定做到，不要随便承诺做不到的事情。言出必行比什么套路都有用。');
+      tactics.push('对方可能对你的可靠性存疑。你答应过对方的事一定做到，不要随便承诺做不到的事情。言出必行比什么套路都有用。');
     }
   }
 
@@ -578,7 +608,7 @@ function generateActionTactics(userData, signals) {
 // ==================== 新增：安慰策略（集成 Gottman 模型） ====================
 function generateComfortingTactics(userData) {
   const tactics = [
-    '深呼吸，兄弟。感情这种事没有一帆风顺的，挫折只是过程的一部分。',
+    '先深呼吸。感情中的挫折会很难受，但它不否定你的价值。',
     '你现在需要的是稳住心态，不要做任何冲动的决定。'
   ];
 
@@ -588,16 +618,16 @@ function generateComfortingTactics(userData) {
     if (stage === 'criticism' || stage === 'defensiveness') {
       tactics.push('目前你们处于意见不合的阶段，这本身并不可怕。关键是不要让它升级——不要在情绪上头的时候继续对话，先各自冷静。');
     } else if (stage === 'contempt') {
-      tactics.push('⚠️ 当前出现了蔑视的迹象——这是关系中最危险的信号。这种情况下建议先暂停所有主动联系，给彼此空间。不是冷战，是冷处理。');
+      tactics.push('当前出现了蔑视的迹象，这是严重的关系风险。建议先暂停争论和推进，明确约定何时再沟通；如果存在侮辱、威胁或暴力，优先保障安全。');
     } else if (stage === 'stonewalling') {
-      tactics.push('她现在处于"筑墙"状态，强行沟通只会让墙更厚。建议：等双方都平静下来后，从非争议的话题重新开始联系。');
+      tactics.push('对方现在不愿沟通时，不要强行联系。只有在对方重新表达沟通意愿后，再讨论非争议话题。');
     }
     if (conflict.flood_detected) {
       tactics.push('从你的描述中能感觉到你现在情绪非常紧绷——这就是心理学上说的"洪水状态"。在这种状态下做任何决定都是不明智的。先让自己放松下来再想对策。');
     }
 
     if (conflict.positive_negative_ratio < 1.0) {
-      tactics.push(`目前的积极互动太少（${Math.round(conflict.positive_negative_ratio * 10) / 10}:1）。建议在正式沟通之前，先通过一些不经意的积极互动——比如分享一个她可能感兴趣的东西——来铺垫氛围。`);
+      tactics.push(`目前的积极互动太少（${Math.round(conflict.positive_negative_ratio * 10) / 10}:1）。建议在正式沟通之前，先通过双方自愿的积极沟通——比如分享一个对方可能感兴趣的东西——来改善氛围。`);
     }
   }
 
@@ -787,9 +817,9 @@ function updateTrustAssessment(targetProfile, interactionLog) {
 function buildTrustInsight(trust) {
   const parts = [];
   const labels = {
-    ability: { high: '她觉得你能力靠谱', low: '她可能还不太确定你的能力' },
-    benevolence: { high: '她觉得你对她很好、很用心', low: '她可能还没感觉到你的用心' },
-    integrity: { high: '她比较信任你', low: '她可能对你的可靠性还有些疑虑' }
+    ability: { high: '对方觉得你能力靠谱', low: '对方可能还不太确定你的能力' },
+    benevolence: { high: '对方觉得你对对方很好、很用心', low: '对方可能还没感觉到你的用心' },
+    integrity: { high: '对方比较信任你', low: '对方可能对你的可靠性还有些疑虑' }
   };
 
   for (const dim of ['ability', 'benevolence', 'integrity']) {
@@ -893,7 +923,7 @@ function buildConflictInsight(conflict) {
     parts.push('你的情绪压力水平很高，可能正处于"洪水状态"——在这个状态下理性判断会受到影响');
   }
   if (conflict.positive_negative_ratio < 1.0) {
-    parts.push(`积极互动严重不足（比例 ${Math.round(conflict.positive_negative_ratio * 10) / 10}:1），建议先增加不经意的积极接触再谈正事`);
+    parts.push(`积极互动严重不足（比例 ${Math.round(conflict.positive_negative_ratio * 10) / 10}:1），建议先通过双方自愿的积极沟通改善氛围，再谈正事`);
   }
   return parts.join('；');
 }
@@ -992,9 +1022,9 @@ function getComplementarityAdvice(userIPC) {
 // ==================== 已有：阶段描述 ====================
 function getStageDescription(stage) {
   const map = {
-    exploration: '多了解她，多观察，不要急。好兄弟先帮你摸清情况。',
-    comforting: '稳住心态，别上头。不管结果怎么样，你都不是一个人。',
-    action: '时机差不多了，该出手时就出手。来，我帮你想想具体怎么操作。'
+    exploration: '先区分事实、推测和未知项，只依据对方自愿分享的信息了解情况。',
+    comforting: '先稳定情绪，不必急着做决定。可以联系可信任的人获得支持。',
+    action: '信息比较充分时，可以做一次清晰、低压力的表达，并接受对方的选择。'
   };
   return map[stage] || '';
 }

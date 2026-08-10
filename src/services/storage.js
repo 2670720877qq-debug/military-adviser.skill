@@ -2,30 +2,72 @@ const fs = require('fs');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 
-const DATA_DIR = path.join(__dirname, '..', '..', 'data');
-const USERS_DIR = path.join(DATA_DIR, 'users');
+const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
-function ensureDir(dir) {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+function assertUserId(userId) {
+  if (typeof userId !== 'string' || !USER_ID_PATTERN.test(userId)) {
+    const error = new Error('Invalid user_id');
+    error.code = 'INVALID_USER_ID';
+    throw error;
   }
 }
 
-function readJSON(filePath) {
-  if (!fs.existsSync(filePath)) return null;
-  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+function clone(value) {
+  return value == null ? value : JSON.parse(JSON.stringify(value));
 }
 
-function writeJSON(filePath, data) {
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+class MemoryStore {
+  constructor() {
+    this.users = new Map();
+  }
+
+  read(userId) {
+    return clone(this.users.get(userId) || null);
+  }
+
+  write(userId, data) {
+    this.users.set(userId, clone(data));
+  }
+
+  delete(userId) {
+    return this.users.delete(userId);
+  }
 }
 
-function getUserPath(userId) {
-  ensureDir(USERS_DIR);
-  return path.join(USERS_DIR, `${userId}.json`);
+class FileStore {
+  constructor(dataDir) {
+    if (!dataDir) {
+      throw new Error('WINGMAN_DATA_DIR is required when WINGMAN_STORAGE=file');
+    }
+    this.dataDir = path.resolve(dataDir);
+    fs.mkdirSync(this.dataDir, { recursive: true });
+  }
+
+  userPath(userId) {
+    assertUserId(userId);
+    return path.join(this.dataDir, `${userId}.json`);
+  }
+
+  read(userId) {
+    const filePath = this.userPath(userId);
+    if (!fs.existsSync(filePath)) return null;
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  }
+
+  write(userId, data) {
+    fs.writeFileSync(this.userPath(userId), JSON.stringify(data, null, 2), 'utf8');
+  }
+
+  delete(userId) {
+    const filePath = this.userPath(userId);
+    if (!fs.existsSync(filePath)) return false;
+    fs.unlinkSync(filePath);
+    return true;
+  }
 }
 
 function createDefaultUser(userId) {
+  assertUserId(userId);
   return {
     user_id: userId,
     profile_id: uuidv4(),
@@ -119,68 +161,92 @@ function createDefaultUser(userId) {
   };
 }
 
-function getUser(userId) {
-  const filePath = getUserPath(userId);
-  let data = readJSON(filePath);
-  if (!data) {
-    data = createDefaultUser(userId);
-    writeJSON(filePath, data);
+class StorageService {
+  constructor(mode, backend) {
+    this.mode = mode;
+    this.backend = backend;
   }
-  return data;
-}
 
-function saveUser(userId, data) {
-  const filePath = getUserPath(userId);
-  data.updated_at = new Date().toISOString();
-  writeJSON(filePath, data);
-  return data;
-}
-
-function addInteraction(userId, interaction) {
-  const data = getUser(userId);
-  const entry = {
-    id: uuidv4(),
-    timestamp: new Date().toISOString(),
-    ...interaction
-  };
-  data.interaction_log.push(entry);
-  saveUser(userId, data);
-  return entry;
-}
-
-function addStrategySession(userId, session) {
-  const data = getUser(userId);
-  const entry = {
-    id: uuidv4(),
-    timestamp: new Date().toISOString(),
-    ...session
-  };
-  data.strategy_sessions.push(entry);
-  saveUser(userId, data);
-  return entry;
-}
-
-function queryInteractions(userId, options = {}) {
-  const data = getUser(userId);
-  const { category, keyword, limit = 20 } = options;
-  let results = [...data.interaction_log].reverse();
-
-  if (category) {
-    results = results.filter(i => i.category === category);
+  getUser(userId) {
+    assertUserId(userId);
+    let data = this.backend.read(userId);
+    if (!data) {
+      data = createDefaultUser(userId);
+      this.backend.write(userId, data);
+    }
+    return data;
   }
-  if (keyword) {
-    results = results.filter(i =>
-      (i.content || '').includes(keyword) || (i.context || '').includes(keyword)
-    );
+
+  saveUser(userId, data) {
+    assertUserId(userId);
+    data.updated_at = new Date().toISOString();
+    this.backend.write(userId, data);
+    return data;
   }
-  return results.slice(0, limit);
+
+  exportUser(userId) {
+    assertUserId(userId);
+    return this.backend.read(userId);
+  }
+
+  deleteUser(userId) {
+    assertUserId(userId);
+    return this.backend.delete(userId);
+  }
+
+  addInteraction(userId, interaction) {
+    const data = this.getUser(userId);
+    const entry = { id: uuidv4(), timestamp: new Date().toISOString(), ...interaction };
+    data.interaction_log.push(entry);
+    this.saveUser(userId, data);
+    return entry;
+  }
+
+  addStrategySession(userId, session) {
+    const data = this.getUser(userId);
+    const entry = { id: uuidv4(), timestamp: new Date().toISOString(), ...session };
+    data.strategy_sessions.push(entry);
+    this.saveUser(userId, data);
+    return entry;
+  }
+
+  queryInteractions(userId, options = {}) {
+    const data = this.getUser(userId);
+    const { category, keyword, limit = 20 } = options;
+    let results = [...data.interaction_log].reverse();
+    if (category) results = results.filter((item) => item.category === category);
+    if (keyword) {
+      results = results.filter((item) =>
+        (item.content || '').includes(keyword) || (item.context || '').includes(keyword)
+      );
+    }
+    return results.slice(0, limit);
+  }
 }
+
+function createStorage(options = {}) {
+  const mode = options.mode || process.env.WINGMAN_STORAGE || 'memory';
+  if (mode === 'memory') return new StorageService(mode, new MemoryStore());
+  if (mode === 'file') {
+    const dataDir = options.dataDir || process.env.WINGMAN_DATA_DIR;
+    return new StorageService(mode, new FileStore(dataDir));
+  }
+  throw new Error(`Unsupported WINGMAN_STORAGE mode: ${mode}`);
+}
+
+const activeStorage = createStorage();
 
 module.exports = {
-  getUser,
-  saveUser,
-  addInteraction,
-  addStrategySession,
-  queryInteractions,
-  createDefaultUser
+  getUser: activeStorage.getUser.bind(activeStorage),
+  saveUser: activeStorage.saveUser.bind(activeStorage),
+  exportUser: activeStorage.exportUser.bind(activeStorage),
+  deleteUser: activeStorage.deleteUser.bind(activeStorage),
+  addInteraction: activeStorage.addInteraction.bind(activeStorage),
+  addStrategySession: activeStorage.addStrategySession.bind(activeStorage),
+  queryInteractions: activeStorage.queryInteractions.bind(activeStorage),
+  MemoryStore,
+  FileStore,
+  createDefaultUser,
+  createStorage,
+  mode: activeStorage.mode
 };

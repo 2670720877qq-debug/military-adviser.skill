@@ -1,12 +1,13 @@
 {
   "name": "wingman-military-adviser",
-  "version": "1.0.0",
-  "description": "恋爱军师（僚机）SKILL — 一个基于 ESC 助人技能理论的 AI 追求顾问。了解你、了解她，像好兄弟一样帮你分析局势、制定策略、提供鼓励。",
+  "version": "3.0.0",
+  "description": "标准 Relationship Adviser SKILL 的可选本地画像与规则分析工具。",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node tests/run.js"
+    "test": "node tests/run.js && node --test tests/api.test.js tests/storage.test.js && python tests/chat-analyzer.test.py",
+    "package:skill": "node scripts/package-skill.js"
   },
   "keywords": [
     "ai-plugin",
@@ -22,7 +23,7 @@
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.21.0",
-    "uuid": "^10.0.0"
+    "uuid": "^14.0.0"
   },
   "engines": {
     "node": ">=18.0.0"

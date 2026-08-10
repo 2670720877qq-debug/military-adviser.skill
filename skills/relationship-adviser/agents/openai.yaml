@@ -1,0 +1,4 @@
+interface:
+  display_name: "恋爱军师"
+  short_description: "提供尊重边界、基于证据且包容不同关系形态的恋爱建议"
+  default_prompt: "使用 $relationship-adviser 分析这段关系情况，并给出尊重边界的下一步建议。"
