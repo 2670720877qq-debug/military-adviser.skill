@@ -11,7 +11,8 @@ Word 文档（.docx）聊天记录解析器
 
 用法：
     python docx_parser.py --file chat.docx --target "小美" --output output.txt
-    python docx_parser.py --file chat.docx --target "小美" --output output.txt --format json
+    python docx_parser.py --file chat.docx --target "小美" --format json
+    python docx_parser.py --file chat.docx --all --format json
 """
 import re
 import sys
@@ -19,30 +20,36 @@ import json
 import argparse
 from pathlib import Path
 
+from _textio import read_text_auto, safe_print, write_text_utf8
+
 try:
     from docx import Document
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+    from docx.oxml.ns import qn
+
+    DOCX_AVAILABLE = True
 except ImportError:
-    print("错误：缺少 python-docx 库", file=sys.stderr)
-    print("请运行：pip install python-docx", file=sys.stderr)
-    sys.exit(1)
+    DOCX_AVAILABLE = False
 
 
 def extract_paragraphs(doc_path):
-    """提取 Word 文档的所有段落文本和表格内容"""
+    """按文档正文顺序提取段落和表格内容（不会把表格统一挪到段落之后）。"""
     doc = Document(doc_path)
     items = []
 
-    for para in doc.paragraphs:
-        text = para.text.strip()
-        if text:
-            items.append({"type": "paragraph", "text": text})
-
-    for table in doc.tables:
-        for row in table.rows:
-            cells = [cell.text.strip() for cell in row.cells]
-            combined = " | ".join(c for c in cells if c)
-            if combined:
-                items.append({"type": "table_row", "text": combined})
+    for child in doc.element.body.iterchildren():
+        if child.tag == qn("w:p"):
+            text = Paragraph(child, doc).text.strip()
+            if text:
+                items.append({"type": "paragraph", "text": text})
+        elif child.tag == qn("w:tbl"):
+            table = Table(child, doc)
+            for row in table.rows:
+                cells = [cell.text.strip() for cell in row.cells]
+                combined = " | ".join(cell for cell in cells if cell)
+                if combined:
+                    items.append({"type": "table_row", "text": combined})
 
     return items
 
@@ -54,7 +61,11 @@ def parse_by_pattern(items, target_name):
     模式2: "发送人：消息内容" 或 "发送人: 消息内容"
     模式3: "YYYY-MM-DD HH:MM 发送人: 消息"
     """
+    targets = [item.strip() for item in re.split(r"[,，]", target_name or "") if item.strip()]
     full_text = "\n".join(item["text"] for item in items)
+
+    def matches(sender):
+        return any(target in sender for target in targets)
 
     messages = []
 
@@ -63,14 +74,14 @@ def parse_by_pattern(items, target_name):
         r"(?P<time>\d{4}[-/]\d{1,2}[-/]\d{1,2}[\s\d:]*)\s+(?P<sender>.+?)[:：]\s*(?P<content>.*?)(?=\n\d{4}[-/]\d{1,2}[-/]\d{1,2}|\n*$)",
         re.DOTALL
     )
-    for m in pattern1.finditer(full_text):
-        sender = m.group("sender").strip()
-        content = m.group("content").strip()
-        if target_name in sender and content:
+    for match in pattern1.finditer(full_text):
+        sender = match.group("sender").strip()
+        content = match.group("content").strip()
+        if matches(sender) and content:
             messages.append({
                 "sender": sender,
                 "content": content,
-                "timestamp": m.group("time").strip(),
+                "timestamp": match.group("time").strip(),
             })
 
     if messages:
@@ -81,10 +92,10 @@ def parse_by_pattern(items, target_name):
         r"^(?P<sender>[^\n]+?)\s*(?:\d{1,2}[:：]\d{2})?\s*\n(?P<content>.*?)(?=\n[^\n]+\s*(?:\d{1,2}[:：]\d{2})?\s*\n|\n*\Z)",
         re.MULTILINE | re.DOTALL
     )
-    for m in pattern2.finditer(full_text):
-        sender = m.group("sender").strip()
-        content = m.group("content").strip()
-        if target_name in sender and content and len(sender) < 30:
+    for match in pattern2.finditer(full_text):
+        sender = match.group("sender").strip()
+        content = match.group("content").strip()
+        if matches(sender) and content and len(sender) < 30:
             messages.append({
                 "sender": sender,
                 "content": content,
@@ -96,10 +107,10 @@ def parse_by_pattern(items, target_name):
 
     # 模式3: 冒号分隔的简式对话
     pattern3 = re.compile(r"^(?P<sender>[^:：\n]{1,20})[:：]\s*(?P<content>.+)$", re.MULTILINE)
-    for m in pattern3.finditer(full_text):
-        sender = m.group("sender").strip()
-        content = m.group("content").strip()
-        if target_name in sender and content:
+    for match in pattern3.finditer(full_text):
+        sender = match.group("sender").strip()
+        content = match.group("content").strip()
+        if matches(sender) and content:
             messages.append({
                 "sender": sender,
                 "content": content,
@@ -117,7 +128,8 @@ def extract_all_content(items):
 def main():
     parser = argparse.ArgumentParser(description="Word 文档聊天记录解析器")
     parser.add_argument("--file", required=True, help="Word 文档路径（.docx）")
-    parser.add_argument("--target", required=True, help="目标人物姓名（只提取此人发出的消息）")
+    parser.add_argument("--target", default=None,
+                        help="目标人物姓名，支持逗号分隔别名；使用 --all 时可省略")
     parser.add_argument("--output", default=None, help="输出文件路径（默认打印到 stdout）")
     parser.add_argument("--format", default="text", choices=["text", "json"],
                         help="输出格式")
@@ -130,39 +142,63 @@ def main():
         print(f"错误：文件不存在 {file_path}", file=sys.stderr)
         sys.exit(1)
 
-    if not file_path.suffix.lower() == ".docx":
-        print("警告：文件不是 .docx 格式，将尝试作为普通文本读取", file=sys.stderr)
-        raw = file_path.read_text(encoding="utf-8")
-        items = [{"type": "text", "text": raw}]
-    else:
+    if file_path.suffix.lower() == ".docx":
+        if not DOCX_AVAILABLE:
+            print("错误：缺少 python-docx 库", file=sys.stderr)
+            print("请运行：pip install python-docx", file=sys.stderr)
+            sys.exit(1)
         items = extract_paragraphs(file_path)
+    else:
+        print("警告：文件不是 .docx 格式，将尝试作为普通文本读取", file=sys.stderr)
+        try:
+            raw = read_text_auto(file_path)
+        except (ValueError, OSError) as error:
+            print(f"错误：{error}", file=sys.stderr)
+            sys.exit(1)
+        items = [{"type": "text", "text": raw}]
 
     if args.all:
-        output = extract_all_content(items)
+        if args.format == "json":
+            output = json.dumps(
+                {"all_text": extract_all_content(items), "items": items},
+                ensure_ascii=False,
+                indent=2,
+            )
+        else:
+            output = extract_all_content(items)
+        count_label = "全部"
     else:
+        if not args.target:
+            print("错误：需要提供 --target，或使用 --all 输出全文", file=sys.stderr)
+            sys.exit(1)
+
         messages = parse_by_pattern(items, args.target)
 
         if args.format == "json":
             output = json.dumps(messages, ensure_ascii=False, indent=2)
+        elif not messages:
+            output = f"# 原始文档内容（未自动识别到目标人物「{args.target}」的对话，以下为全文）\n\n"
+            output += extract_all_content(items)
         else:
-            if not messages:
-                output = f"# 原始文档内容（未自动识别到目标人物「{args.target}」的对话，以下为全文）\n\n"
-                output += extract_all_content(items)
-            else:
-                lines = [f"# 从 Word 文档解析的聊天记录", f"目标人物：{args.target}", f"共 {len(messages)} 条消息", ""]
-                for msg in messages:
-                    ts = f"[{msg['timestamp']}] " if msg.get("timestamp") else ""
-                    lines.append(f"**{msg['sender']}** {ts}")
-                    lines.append(msg["content"])
-                    lines.append("")
-                output = "\n".join(lines)
+            lines = ["# 从 Word 文档解析的聊天记录", f"目标人物：{args.target}", f"共 {len(messages)} 条消息", ""]
+            for msg in messages:
+                timestamp = f"[{msg['timestamp']}] " if msg.get("timestamp") else ""
+                lines.append(f"**{msg['sender']}** {timestamp}")
+                lines.append(msg["content"])
+                lines.append("")
+            output = "\n".join(lines)
+        count_label = len(messages)
 
     if args.output:
-        Path(args.output).write_text(output, encoding="utf-8")
-        count = len(messages) if not args.all else "全部"
-        print(f"已输出到 {args.output}，共 {count} 条（目标：{args.target}）")
+        try:
+            write_text_utf8(args.output, output)
+        except OSError as error:
+            print(f"错误：无法写入 {args.output}（{error}）", file=sys.stderr)
+            sys.exit(1)
+        target_label = args.target or "全部"
+        safe_print(f"已输出到 {args.output}，共 {count_label} 条（目标：{target_label}）")
     else:
-        print(output)
+        safe_print(output)
 
 
 if __name__ == "__main__":

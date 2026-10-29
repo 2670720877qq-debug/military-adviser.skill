@@ -3,6 +3,8 @@ const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 
 const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_INTERACTION_LOG = 500;
+const MAX_STRATEGY_SESSIONS = 100;
 
 function assertUserId(userId) {
   if (typeof userId !== 'string' || !USER_ID_PATTERN.test(userId)) {
@@ -14,6 +16,46 @@ function assertUserId(userId) {
 
 function clone(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function defaultsFor(value) {
+  if (Array.isArray(value)) return value.slice();
+  if (isPlainObject(value)) return mergeDefaults(value, {});
+  return value;
+}
+
+/**
+ * 以默认画像为骨架合并已存储的数据：
+ * - 默认结构负责补齐历史版本缺失的字段；
+ * - 存储中已有的值与未知字段原样保留；
+ * - 类型明显不符时回退到默认值，避免下游对 null/错误类型取值崩溃。
+ */
+function mergeDefaults(defaults, actual) {
+  if (Array.isArray(defaults)) {
+    return Array.isArray(actual) ? actual : defaults.slice();
+  }
+  if (!isPlainObject(defaults)) {
+    if (actual === undefined || actual === null) return defaults;
+    // null 只表示"尚未确定"，不能把已存储的字符串等值覆盖回 null。
+    if (defaults === null) return actual;
+    if (typeof defaults !== typeof actual) return defaults;
+    return actual;
+  }
+  if (!isPlainObject(actual)) return defaultsFor(defaults);
+
+  const result = { ...actual };
+  for (const [key, defaultValue] of Object.entries(defaults)) {
+    if (!(key in actual) || actual[key] === undefined || actual[key] === null) {
+      result[key] = defaultsFor(defaultValue);
+    } else {
+      result[key] = mergeDefaults(defaultValue, actual[key]);
+    }
+  }
+  return result;
 }
 
 class MemoryStore {
@@ -51,11 +93,29 @@ class FileStore {
   read(userId) {
     const filePath = this.userPath(userId);
     if (!fs.existsSync(filePath)) return null;
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+
+    const raw = fs.readFileSync(filePath, 'utf8');
+    try {
+      return JSON.parse(raw);
+    } catch (error) {
+      const quarantine = `${filePath}.corrupt-${Date.now()}`;
+      fs.renameSync(filePath, quarantine);
+      console.warn(`[storage] 画像文件损坏，已隔离到 ${quarantine}：${error.message}`);
+      return null;
+    }
   }
 
   write(userId, data) {
-    fs.writeFileSync(this.userPath(userId), JSON.stringify(data, null, 2), 'utf8');
+    const filePath = this.userPath(userId);
+    const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    try {
+      fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf8');
+      fs.renameSync(tempPath, filePath);
+    } finally {
+      if (fs.existsSync(tempPath)) {
+        fs.rmSync(tempPath, { force: true });
+      }
+    }
   }
 
   delete(userId) {
@@ -161,20 +221,42 @@ function createDefaultUser(userId) {
   };
 }
 
+/**
+ * 把任意历史版本的画像补齐到当前结构。纯函数，可重复调用。
+ * 迁移结果在下次 saveUser 时写回，读取本身不修改存储。
+ */
+function normalizeUser(userId, stored) {
+  assertUserId(userId);
+  const merged = mergeDefaults(createDefaultUser(userId), stored || {});
+  merged.user_id = userId;
+  merged.interaction_log = Array.isArray(merged.interaction_log)
+    ? merged.interaction_log.slice(-MAX_INTERACTION_LOG)
+    : [];
+  merged.strategy_sessions = Array.isArray(merged.strategy_sessions)
+    ? merged.strategy_sessions.slice(-MAX_STRATEGY_SESSIONS)
+    : [];
+  return merged;
+}
+
 class StorageService {
   constructor(mode, backend) {
     this.mode = mode;
     this.backend = backend;
   }
 
-  getUser(userId) {
+  getUser(userId, options = {}) {
     assertUserId(userId);
-    let data = this.backend.read(userId);
-    if (!data) {
-      data = createDefaultUser(userId);
-      this.backend.write(userId, data);
+    const { create = true } = options;
+    const stored = this.backend.read(userId);
+
+    if (!stored) {
+      if (!create) return null;
+      const fresh = createDefaultUser(userId);
+      this.backend.write(userId, fresh);
+      return normalizeUser(userId, fresh);
     }
-    return data;
+
+    return normalizeUser(userId, stored);
   }
 
   saveUser(userId, data) {
@@ -198,6 +280,11 @@ class StorageService {
     const data = this.getUser(userId);
     const entry = { id: uuidv4(), timestamp: new Date().toISOString(), ...interaction };
     data.interaction_log.push(entry);
+
+    if (data.interaction_log.length > MAX_INTERACTION_LOG) {
+      data.interaction_log.splice(0, data.interaction_log.length - MAX_INTERACTION_LOG);
+    }
+
     this.saveUser(userId, data);
     return entry;
   }
@@ -206,18 +293,27 @@ class StorageService {
     const data = this.getUser(userId);
     const entry = { id: uuidv4(), timestamp: new Date().toISOString(), ...session };
     data.strategy_sessions.push(entry);
+
+    if (data.strategy_sessions.length > MAX_STRATEGY_SESSIONS) {
+      data.strategy_sessions.splice(0, data.strategy_sessions.length - MAX_STRATEGY_SESSIONS);
+    }
+
     this.saveUser(userId, data);
     return entry;
   }
 
   queryInteractions(userId, options = {}) {
-    const data = this.getUser(userId);
-    const { category, keyword, limit = 20 } = options;
-    let results = [...data.interaction_log].reverse();
+    const data = this.getUser(userId, { create: false });
+    const log = data && Array.isArray(data.interaction_log) ? data.interaction_log : [];
+    const { category, keyword } = options;
+    const requested = Number.isInteger(options.limit) && options.limit > 0 ? options.limit : 20;
+    const limit = Math.min(requested, MAX_INTERACTION_LOG);
+
+    let results = [...log].reverse();
     if (category) results = results.filter((item) => item.category === category);
     if (keyword) {
       results = results.filter((item) =>
-        (item.content || '').includes(keyword) || (item.context || '').includes(keyword)
+        String(item.content ?? '').includes(keyword) || String(item.context ?? '').includes(keyword)
       );
     }
     return results.slice(0, limit);
@@ -247,6 +343,9 @@ module.exports = {
   MemoryStore,
   FileStore,
   createDefaultUser,
+  normalizeUser,
   createStorage,
+  MAX_INTERACTION_LOG,
+  MAX_STRATEGY_SESSIONS,
   mode: activeStorage.mode
 };

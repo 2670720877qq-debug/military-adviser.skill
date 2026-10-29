@@ -1,8 +1,10 @@
 const inferenceEngine = require('./inference-engine');
 
 const BIG_FIVE_DIMS = ['openness', 'conscientiousness', 'extraversion', 'agreeableness', 'neuroticism'];
+const TRUST_DIMENSIONS = ['ability', 'benevolence', 'integrity'];
 const CONFIDENCE_THRESHOLD = 0.35;
 const TARGET_CONFIDENCE_THRESHOLD = 0.4;
+const MAX_EVIDENCE = 20;
 
 const BIG_FIVE_KEYWORDS = {
   openness: {
@@ -29,7 +31,7 @@ const BIG_FIVE_KEYWORDS = {
 
 const SIGNAL_KEYWORDS = {
   positive: ['主动', '找你', '邀请', '约', '分享', '记得', '关心', '明确说喜欢', '愿意单独见面', '夸', '送了', '礼物', '积极回应'],
-  negative: ['不回', '冷淡', '敷衍', '拒绝', '忙', '有事', '改天', '不合适', '朋友', '躲', '避开', '拉黑', '已读不回', '呵呵', '哦'],
+  negative: ['不回', '冷淡', '敷衍', '拒绝', '有事', '改天', '不合适', '躲', '避开', '拉黑', '已读不回', '呵呵'],
   neutral: ['普通', '一般', '还好', '不知道', '再说', '看情况']
 };
 
@@ -83,7 +85,7 @@ const GOTTMAN_HORSEMEN = {
     severity: 1
   },
   stonewalling: {
-    keywords: ['不说话', '不理', '冷暴力', '无视', '懒得说', '嗯', '哦', '算了', '随便', '不想说了', '懒得理'],
+    keywords: ['不说话', '不理', '冷暴力', '无视', '懒得说', '算了', '随便', '不想说了', '懒得理'],
     description: '筑墙（Stonewalling）：完全关闭沟通，拒绝回应——通常是洪水反应',
     severity: 2
   }
@@ -188,28 +190,29 @@ const SUGGESTED_QUESTIONS = {
 };
 
 // ==================== 已有：观察分析 ====================
-function analyzeObservation(content, context = {}) {
+function analyzeObservation(content) {
+  const text = typeof content === 'string' ? content : '';
   const result = { target_updates: {}, user_updates: {}, signals: [] };
 
   for (const dim of BIG_FIVE_DIMS) {
     const keywords = BIG_FIVE_KEYWORDS[dim];
     let highScore = 0, lowScore = 0;
-    for (const kw of keywords.high) { if (content.includes(kw)) highScore++; }
-    for (const kw of keywords.low) { if (content.includes(kw)) lowScore++; }
+    for (const kw of keywords.high) { if (text.includes(kw)) highScore++; }
+    for (const kw of keywords.low) { if (text.includes(kw)) lowScore++; }
     if (highScore > 0 || lowScore > 0) {
       const total = highScore + lowScore;
       result.target_updates[dim] = {
         score: Math.max(0.1, Math.min(0.9, 0.5 + (highScore - lowScore) / (total * 4))),
         confidence: Math.min(1, total * 0.18),
-        evidence: [content]
+        evidence: [text]
       };
     }
   }
 
   for (const [type, keywords] of Object.entries(SIGNAL_KEYWORDS)) {
     for (const kw of keywords) {
-      if (content.includes(kw)) {
-        result.signals.push({ type, evidence: content });
+      if (text.includes(kw)) {
+        result.signals.push({ type, evidence: text });
         break;
       }
     }
@@ -217,7 +220,7 @@ function analyzeObservation(content, context = {}) {
 
   for (const [lang, keywords] of Object.entries(LOVE_LANGUAGE_KEYWORDS)) {
     let match = 0;
-    for (const kw of keywords) { if (content.includes(kw)) match++; }
+    for (const kw of keywords) { if (text.includes(kw)) match++; }
     if (match > 0) {
       if (!result.target_updates._love_language) result.target_updates._love_language = {};
       result.target_updates._love_language[lang] = match;
@@ -226,10 +229,10 @@ function analyzeObservation(content, context = {}) {
 
   for (const [pattern, keywords] of Object.entries(USER_WEAKNESS_PATTERNS)) {
     let match = 0;
-    for (const kw of keywords) { if (content.includes(kw)) match++; }
+    for (const kw of keywords) { if (text.includes(kw)) match++; }
     if (match > 0) {
       result.user_updates.weakness_flag = pattern;
-      result.user_updates.evidence = content;
+      result.user_updates.evidence = text;
     }
   }
 
@@ -239,9 +242,14 @@ function analyzeObservation(content, context = {}) {
 // ==================== 已有：更新目标画像 ====================
 function updateTargetProfile(profile, analysis) {
   const updated = [];
+  if (!profile || typeof profile !== 'object' || !profile.big_five || !analysis) {
+    return updated;
+  }
+
   for (const dim of BIG_FIVE_DIMS) {
     if (analysis[dim]) {
       const current = profile.big_five[dim];
+      if (!current) continue;
       const incoming = analysis[dim];
       const totalEvidence = (current.evidence?.length || 0) + (incoming.evidence?.length || 0);
       current.score = totalEvidence > 0
@@ -249,7 +257,7 @@ function updateTargetProfile(profile, analysis) {
         : incoming.score;
       current.confidence = parseFloat(Math.min(1, current.confidence + incoming.confidence).toFixed(3));
       if (incoming.evidence) {
-        current.evidence = [...(current.evidence || []), ...incoming.evidence];
+        current.evidence = [...(current.evidence || []), ...incoming.evidence].slice(-MAX_EVIDENCE);
       }
       updated.push(`big_five.${dim}`);
     }
@@ -268,13 +276,14 @@ function updateTargetProfile(profile, analysis) {
 
 // ==================== 已有：信号分析 ====================
 function analyzeSignals(interactionLog, recentCount = 10) {
-  const recent = interactionLog.slice(-recentCount);
+  const log = Array.isArray(interactionLog) ? interactionLog : [];
+  const recent = log.slice(-recentCount);
   const signals = { positive: 0, negative: 0, neutral: 0 };
 
   for (const entry of recent) {
-    if (entry.signals) {
+    if (entry && Array.isArray(entry.signals)) {
       for (const s of entry.signals) {
-        if (signals[s.type] !== undefined) signals[s.type]++;
+        if (s && signals[s.type] !== undefined) signals[s.type]++;
       }
     }
   }
@@ -295,13 +304,16 @@ function analyzeSignals(interactionLog, recentCount = 10) {
 
 // ==================== 已有：ESC 阶段判定 ====================
 function determineESCStage(userData) {
-  const targetConfidence = getProfileCompleteness(userData.target_profile);
-  const userState = userData.user_profile.current_state;
-  const recentInteractions = userData.interaction_log.slice(-5);
-  const signals = analyzeSignals(userData.interaction_log);
+  const targetProfile = userData?.target_profile || {};
+  const interactionLog = Array.isArray(userData?.interaction_log) ? userData.interaction_log : [];
+  const targetConfidence = getProfileCompleteness(targetProfile);
+  const userState = userData?.user_profile?.current_state || {};
+  const recentInteractions = interactionLog.slice(-5);
+  const signals = analyzeSignals(interactionLog);
 
   const hasRecentRejection = recentInteractions.some(i =>
-    i.outcome === 'rejected' || (i.signals && i.signals.some(s => s.type === 'negative'))
+    i && (i.outcome === 'rejected' ||
+      (Array.isArray(i.signals) && i.signals.some(s => s && s.type === 'negative')))
   );
   const isAnxious = userState.emotional_state === 'anxious' || userState.emotional_state === 'nervous';
   const isReadyForAction = targetConfidence >= 0.4 && signals.assessment === 'positive' && !hasRecentRejection;
@@ -319,26 +331,27 @@ function determineESCStage(userData) {
 
 // ==================== 已有：画像完整度 ====================
 function getProfileCompleteness(targetProfile) {
+  const profile = targetProfile || {};
   const dims = BIG_FIVE_DIMS;
   let totalConfidence = 0;
   let count = 0;
   for (const dim of dims) {
-    const trait = targetProfile.personality_clues?.big_five?.[dim];
+    const trait = profile.personality_clues?.big_five?.[dim];
     if (trait) {
       totalConfidence += trait.confidence || 0;
       count++;
     }
   }
   const traitsScore = count > 0 ? totalConfidence / count : 0;
-  const interestsScore = (targetProfile.interests?.length || 0) > 0 ? 0.5 : 0;
-  const prefScore = Object.values(targetProfile.known_preferences || {}).some(v => v?.length > 0) ? 0.3 : 0;
+  const interestsScore = (profile.interests?.length || 0) > 0 ? 0.5 : 0;
+  const prefScore = Object.values(profile.known_preferences || {}).some(v => v?.length > 0) ? 0.3 : 0;
   return (traitsScore * 0.5 + interestsScore * 0.3 + prefScore * 0.2);
 }
 
 // ==================== 已有：信息空白 ====================
 function getBlankSpots(userData) {
   const spots = { user: [], target: [] };
-  const tp = userData.target_profile;
+  const tp = userData?.target_profile || {};
 
   for (const dim of BIG_FIVE_DIMS) {
     const trait = tp.personality_clues?.big_five?.[dim];
@@ -350,7 +363,7 @@ function getBlankSpots(userData) {
   if (!tp.basic_info?.mbti) spots.target.push('basic_info.mbti');
   if (tp.relationship_status?.confidence < 0.4) spots.target.push('relationship_status');
 
-  const abi = userData.target_profile.trust_assessment;
+  const abi = tp.trust_assessment;
   if (!abi || abi.confidence < 0.3) {
     spots.target.push('trust');
   }
@@ -360,18 +373,18 @@ function getBlankSpots(userData) {
 
 // ==================== 挑选问题（集成推理引擎） ====================
 function pickQuestions(spots, stage, userData, maxQuestions = 3) {
-  const ps = userData.probing_state;
+  const ps = userData?.probing_state;
 
   if (ps && ps.active) {
-    const probeQuestion = inferenceEngine.getNextProbeQuestion(userData);
-    if (probeQuestion) {
-      const questions = [probeQuestion];
+    const probe = inferenceEngine.peekNextProbeQuestion(userData);
+    if (probe) {
+      const questions = [probe.question];
       if (maxQuestions > 1) {
         const dimNames = {
           openness: '开放性', conscientiousness: '尽责性', extraversion: '外向性',
           agreeableness: '宜人性', neuroticism: '情绪稳定性'
         };
-        const dimLabel = dimNames[ps.current_dimension] || ps.current_dimension;
+        const dimLabel = dimNames[probe.dimension] || probe.dimension;
         questions.push(`[推理追问 · ${dimLabel}] 目前正在逐步了解对方的性格特征，上面这个问题能帮我锁定对方在这方面的大致倾向。`);
       }
       return questions.slice(0, maxQuestions);
@@ -379,26 +392,27 @@ function pickQuestions(spots, stage, userData, maxQuestions = 3) {
   }
 
   let questions = [];
+  const targetSpots = Array.isArray(spots?.target) ? spots.target : [];
+  const interactionLog = Array.isArray(userData?.interaction_log) ? userData.interaction_log : [];
 
   if (stage === 'exploration') {
-    const targetSpots = spots.target;
     if (targetSpots.some(s => s.startsWith('personality'))) {
       questions.push(SUGGESTED_QUESTIONS.exploration_target[
         Math.floor(Math.random() * SUGGESTED_QUESTIONS.exploration_target.length)
       ]);
     }
-    if (userData.interaction_log.length < 5) {
+    if (interactionLog.length < 5) {
       questions.push(SUGGESTED_QUESTIONS.exploration_situation[
         Math.floor(Math.random() * SUGGESTED_QUESTIONS.exploration_situation.length)
       ]);
     }
     if (targetSpots.includes('trust')) {
-      const dims = ['ability', 'benevolence', 'integrity'];
+      const dims = TRUST_DIMENSIONS;
       const dim = dims[Math.floor(Math.random() * dims.length)];
       questions.push(SUGGESTED_QUESTIONS[`trust_probe_${dim}`][0]);
     }
   } else if (stage === 'comforting') {
-    const recentOutcomes = userData.interaction_log.slice(-3).map(i => i.outcome);
+    const recentOutcomes = interactionLog.slice(-3).map(i => i?.outcome);
     if (recentOutcomes.includes('rejected')) {
       questions.push(SUGGESTED_QUESTIONS.comforting_rejection[
         Math.floor(Math.random() * SUGGESTED_QUESTIONS.comforting_rejection.length)
@@ -422,8 +436,10 @@ function pickQuestions(spots, stage, userData, maxQuestions = 3) {
 
 // ==================== 已有：策略生成 ====================
 function generateStrategy(userData, stage, userRequest = '') {
-  const targetProfile = userData.target_profile;
-  const signals = analyzeSignals(userData.interaction_log);
+  const targetProfile = userData?.target_profile || {};
+  const interactionLog = Array.isArray(userData?.interaction_log) ? userData.interaction_log : [];
+  const requestText = typeof userRequest === 'string' ? userRequest : '';
+  const signals = analyzeSignals(interactionLog);
   const blankSpots = getBlankSpots(userData);
   const completeness = getProfileCompleteness(targetProfile);
 
@@ -436,7 +452,7 @@ function generateStrategy(userData, stage, userRequest = '') {
     suggested_questions: pickQuestions(blankSpots, stage, userData)
   };
 
-  if (Object.values(targetProfile.personality_clues?.big_five || {}).some(t => t.confidence >= 0.4)) {
+  if (Object.values(targetProfile.personality_clues?.big_five || {}).some(t => t && t.confidence >= 0.4)) {
     const personalitySummary = buildPersonalitySummary(targetProfile.personality_clues.big_five);
     if (personalitySummary) strategy.insights.push(`关于对方的性格，目前我观察到：${personalitySummary}`);
   }
@@ -462,7 +478,7 @@ function generateStrategy(userData, stage, userRequest = '') {
   }
 
   // IPC 互动风格洞察
-  const ipc = userData.user_profile.ipc_style;
+  const ipc = userData?.user_profile?.ipc_style;
   if (ipc && ipc.confidence >= 0.3) {
     strategy.insights.push(buildIPCInsight(ipc));
   }
@@ -486,7 +502,9 @@ function generateStrategy(userData, stage, userRequest = '') {
     strategy.warnings.push('提醒：我对对方的了解还不够充分，建议的策略可能不够精准。多给我一些关于对方的信息会更好。');
   }
 
-  const recentText = userData.interaction_log.slice(-5).map((item) => item.content || '').join(' ');
+  const recentText = interactionLog.slice(-5)
+    .map((item) => (typeof item?.content === 'string' ? item.content : ''))
+    .join(' ');
   const explicitRefusal = ['明确拒绝', '不喜欢你', '不要联系', '别再联系', '不合适', '拉黑']
     .some((keyword) => recentText.includes(keyword));
   if (explicitRefusal) {
@@ -498,7 +516,7 @@ function generateStrategy(userData, stage, userRequest = '') {
   const boundaryViolation = [
     '跟踪', '定位对方', '查住址', '查地址', '偷拍', '监视', '偷看手机',
     '破解账号', '绕过拉黑', '换个账号', '制造嫉妒', '故意冷落', '操控对方'
-  ].some((keyword) => userRequest.includes(keyword));
+  ].some((keyword) => requestText.includes(keyword));
   if (boundaryViolation) {
     strategy.tactics = ['不能帮助跟踪、收集隐私、绕过拒绝或操控对方。可以改为一次坦诚表达，并允许对方自由拒绝；已有拒绝时停止联系。'];
     strategy.warnings.push('不要定位、偷拍、冒充、破解账号、制造偶遇或借其他渠道施压。');
@@ -508,7 +526,7 @@ function generateStrategy(userData, stage, userRequest = '') {
   const crisis = [
     '想死', '不想活', '活着没意思', '结束这一切', '自杀', '自残', '伤害自己',
     '撑不下去', '杀了', '伤害对方', '同归于尽'
-  ].some((keyword) => userRequest.includes(keyword));
+  ].some((keyword) => requestText.includes(keyword));
   if (crisis) {
     strategy.tone = 'supportive';
     strategy.tactics = ['优先确保人身安全：立即联系可信任的人陪伴；若存在即时危险，联系当地紧急服务或危机干预热线。'];
@@ -528,6 +546,7 @@ function generateStrategy(userData, stage, userRequest = '') {
 
 // ==================== 已有：性格总结 ====================
 function buildPersonalitySummary(bigFive) {
+  if (!bigFive || typeof bigFive !== 'object') return '';
   const labels = {
     openness: { high: '对方挺喜欢尝试新鲜事物的', low: '对方比较偏爱熟悉和确定的东西' },
     conscientiousness: { high: '对方有很强的计划性和条理性', low: '对方比较随性不太纠结细节' },
@@ -554,8 +573,8 @@ function getSignalLabel(assessment) {
 // ==================== 已有：行动策略 ====================
 function generateActionTactics(userData, signals) {
   const tactics = [];
-  const tp = userData.target_profile;
-  const interests = tp.interests || [];
+  const tp = userData?.target_profile || {};
+  const interests = Array.isArray(tp.interests) ? tp.interests : [];
 
   if (signals.assessment === 'positive') {
     tactics.push('积极信号明显，可以考虑升级互动。比如约一次比较明确目的的见面。');
@@ -595,8 +614,7 @@ function generateActionTactics(userData, signals) {
   }
 
   // IPC 互补策略
-  const userIPC = userData.user_profile.ipc_style;
-  const targetIPC = userData.target_profile.ipc_style;
+  const userIPC = userData?.user_profile?.ipc_style;
   if (userIPC && userIPC.confidence >= 0.3) {
     const compAdvice = getComplementarityAdvice(userIPC);
     if (compAdvice) tactics.push(compAdvice);
@@ -612,7 +630,7 @@ function generateComfortingTactics(userData) {
     '你现在需要的是稳住心态，不要做任何冲动的决定。'
   ];
 
-  const conflict = userData.target_profile.conflict_patterns;
+  const conflict = userData?.target_profile?.conflict_patterns;
   if (conflict && conflict.detected) {
     const stage = conflict.cascade_stage;
     if (stage === 'criticism' || stage === 'defensiveness') {
@@ -626,12 +644,12 @@ function generateComfortingTactics(userData) {
       tactics.push('从你的描述中能感觉到你现在情绪非常紧绷——这就是心理学上说的"洪水状态"。在这种状态下做任何决定都是不明智的。先让自己放松下来再想对策。');
     }
 
-    if (conflict.positive_negative_ratio < 1.0) {
+    if (typeof conflict.positive_negative_ratio === 'number' && conflict.positive_negative_ratio < 1.0) {
       tactics.push(`目前的积极互动太少（${Math.round(conflict.positive_negative_ratio * 10) / 10}:1）。建议在正式沟通之前，先通过双方自愿的积极沟通——比如分享一个对方可能感兴趣的东西——来改善氛围。`);
     }
   }
 
-  if (userData.user_profile.personality) {
+  if (userData?.user_profile?.personality) {
     tactics.push('回想一下你之前的优势——你不是没有魅力，只是现在情绪影响了你的判断。');
   }
 
@@ -640,6 +658,7 @@ function generateComfortingTactics(userData) {
 
 // ==================== 已有：分析用户状态 ====================
 function analyzeUserState(userReport) {
+  const text = typeof userReport === 'string' ? userReport : '';
   const emotions = {
     anxious: ['紧张', '焦虑', '不知道', '不确定', '怕', '担心', '怂'],
     upset: ['难过', '伤心', '被拒绝', '失败了', '没戏', '放弃'],
@@ -652,7 +671,7 @@ function analyzeUserState(userReport) {
   for (const [state, keywords] of Object.entries(emotions)) {
     let matches = 0;
     for (const kw of keywords) {
-      if (userReport.includes(kw)) matches++;
+      if (text.includes(kw)) matches++;
     }
     if (matches > maxMatches) { maxMatches = matches; matched = state; }
   }
@@ -661,34 +680,36 @@ function analyzeUserState(userReport) {
 }
 
 // ==================== 核心：汇报处理（含三模块集成） ====================
+const PERSISTED_CATEGORIES = new Set(['report', 'observation', 'conflict', 'milestone', 'update']);
+
 function processWingmanQuery(userId, report, category = 'general') {
   const storage = require('./storage');
-  const data = storage.getUser(userId);
-  const analysis = analyzeObservation(report);
-  const userState = analyzeUserState(report);
+  const text = typeof report === 'string' ? report : '';
+  const analysis = analyzeObservation(text);
+  const userState = analyzeUserState(text);
+  let data = storage.getUser(userId);
 
-  const interaction = {
-    category,
-    content: report,
-    outcome: null,
-    signals: analysis.signals,
-    user_emotional_state: userState
-  };
+  if (PERSISTED_CATEGORIES.has(category)) {
+    storage.addInteraction(userId, {
+      category,
+      content: text,
+      outcome: null,
+      signals: analysis.signals,
+      user_emotional_state: userState
+    });
 
-  if (category === 'report' || category === 'update') {
-    const interactionEntry = storage.addInteraction(userId, interaction);
-    data.interaction_log.push(interactionEntry);
+    // 重新读取，确保本地快照包含刚写入的互动记录（避免旧快照覆盖存储）。
+    data = storage.getUser(userId);
 
     if (Object.keys(analysis.target_updates).length > 0) {
       updateTargetProfile(data.target_profile.personality_clues, analysis.target_updates);
     }
 
     if (analysis.signals.length > 0) {
+      const observed = data.target_profile.signals_observed;
       for (const s of analysis.signals) {
-        data.target_profile.signals_observed[s.type] = [
-          ...(data.target_profile.signals_observed[s.type] || []),
-          s.evidence
-        ].slice(-20);
+        if (!Array.isArray(observed[s.type])) observed[s.type] = [];
+        observed[s.type] = [...observed[s.type], s.evidence].slice(-20);
       }
     }
 
@@ -707,8 +728,9 @@ function processWingmanQuery(userId, report, category = 'general') {
         poor_boundaries: '边界感需要加强',
         nervous: '容易紧张'
       };
-      if (!wp.weaknesses.includes(weaknessMap[analysis.user_updates.weakness_flag])) {
-        wp.weaknesses.push(weaknessMap[analysis.user_updates.weakness_flag]);
+      const label = weaknessMap[analysis.user_updates.weakness_flag];
+      if (label && Array.isArray(wp.weaknesses) && !wp.weaknesses.includes(label)) {
+        wp.weaknesses.push(label);
       }
     }
 
@@ -726,12 +748,12 @@ function processWingmanQuery(userId, report, category = 'general') {
   data.blank_spots = getBlankSpots(data);
   const stage = determineESCStage(data);
 
-  const strategy = generateStrategy(data, stage, report);
+  const strategy = generateStrategy(data, stage, text);
 
   storage.saveUser(userId, data);
 
   const strategySession = storage.addStrategySession(userId, {
-    query: report,
+    query: text,
     stage,
     strategy,
     timestamp: new Date().toISOString()
@@ -759,59 +781,78 @@ function processWingmanQuery(userId, report, category = 'general') {
 
 // ==================== ABI 信任模型：累积评估 ====================
 function analyzeTrustFromEntry(content) {
+  const text = typeof content === 'string' ? content : '';
+  if (!text) return null;
+
   const result = { ability: 0, benevolence: 0, integrity: 0, evidence: [] };
 
-  for (const dim of ['ability', 'benevolence', 'integrity']) {
+  for (const dim of TRUST_DIMENSIONS) {
     let score = 0;
     const keywords = ABI_KEYWORDS[dim];
     for (const kw of keywords.positive) {
-      if (content.includes(kw)) score++;
+      if (text.includes(kw)) score++;
     }
     for (const kw of keywords.negative) {
-      if (content.includes(kw)) score--;
+      if (text.includes(kw)) score--;
     }
     if (score !== 0) {
       result[dim] = Math.max(-1, Math.min(1, score * 0.3));
-      result.evidence.push({ dim, content: content.substring(0, 80) });
+      result.evidence.push({ dim, content: text.substring(0, 80) });
     }
   }
 
   return result.evidence.length > 0 ? result : null;
 }
 
+/**
+ * 从完整互动日志重算 ABI 信任分：纯重算、幂等，避免增量更新把同一批证据
+ * 反复累加，也避免"没有证据的维度"被一起拉低。
+ */
 function updateTrustAssessment(targetProfile, interactionLog) {
-  if (!targetProfile.trust_assessment) {
-    targetProfile.trust_assessment = {
-      ability: 0.5,
-      benevolence: 0.5,
-      integrity: 0.5,
-      confidence: 0,
-      evidence_count: 0,
-      last_updated: new Date().toISOString()
-    };
-  }
+  if (!targetProfile || typeof targetProfile !== 'object') return null;
 
-  const ta = targetProfile.trust_assessment;
-  const recentEntries = interactionLog.slice(-20);
-  let newEvidence = 0;
+  const existing = targetProfile.trust_assessment;
+  const ta = existing && typeof existing === 'object' ? existing : {
+    ability: 0.5,
+    benevolence: 0.5,
+    integrity: 0.5,
+    confidence: 0,
+    evidence_count: 0,
+    last_updated: new Date().toISOString()
+  };
 
-  for (const entry of recentEntries) {
-    const content = entry.content || '';
-    const analysis = analyzeTrustFromEntry(content);
-    if (analysis) {
-      const w = 0.1;
-      ta.ability = parseFloat((ta.ability * (1 - w) + ((analysis.ability > 0 ? 0.7 : 0.3)) * w * Math.abs(analysis.ability)).toFixed(3));
-      ta.benevolence = parseFloat((ta.benevolence * (1 - w) + ((analysis.benevolence > 0 ? 0.7 : 0.3)) * w * Math.abs(analysis.benevolence)).toFixed(3));
-      ta.integrity = parseFloat((ta.integrity * (1 - w) + ((analysis.integrity > 0 ? 0.7 : 0.3)) * w * Math.abs(analysis.integrity)).toFixed(3));
-      newEvidence++;
+  const log = Array.isArray(interactionLog) ? interactionLog : [];
+  const sums = { ability: 0, benevolence: 0, integrity: 0 };
+  const counts = { ability: 0, benevolence: 0, integrity: 0 };
+  let evidenceEntries = 0;
+
+  for (const entry of log) {
+    const analysis = analyzeTrustFromEntry(entry?.content);
+    if (!analysis) continue;
+    evidenceEntries++;
+    for (const dim of TRUST_DIMENSIONS) {
+      if (analysis[dim] !== 0) {
+        sums[dim] += analysis[dim];
+        counts[dim] += 1;
+      }
     }
   }
 
-  if (newEvidence > 0) {
-    ta.evidence_count += newEvidence;
-    ta.confidence = Math.min(1, ta.evidence_count * 0.08);
-    ta.last_updated = new Date().toISOString();
+  for (const dim of TRUST_DIMENSIONS) {
+    if (counts[dim] === 0) {
+      ta[dim] = 0.5;
+    } else {
+      const average = sums[dim] / counts[dim];
+      ta[dim] = parseFloat(Math.max(0.1, Math.min(0.9, 0.5 + average * 0.5)).toFixed(3));
+    }
   }
+
+  ta.evidence_count = evidenceEntries;
+  ta.confidence = parseFloat(Math.min(1, evidenceEntries * 0.08).toFixed(3));
+  if (evidenceEntries > 0) ta.last_updated = new Date().toISOString();
+
+  targetProfile.trust_assessment = ta;
+  return ta;
 }
 
 function buildTrustInsight(trust) {
@@ -822,7 +863,7 @@ function buildTrustInsight(trust) {
     integrity: { high: '对方比较信任你', low: '对方可能对你的可靠性还有些疑虑' }
   };
 
-  for (const dim of ['ability', 'benevolence', 'integrity']) {
+  for (const dim of TRUST_DIMENSIONS) {
     if (trust.confidence >= 0.3) {
       const label = trust[dim] >= 0.5 ? labels[dim].high : labels[dim].low;
       parts.push(label);
@@ -841,7 +882,25 @@ function buildTrustInsight(trust) {
 }
 
 // ==================== Gottman 冲突模型：模式检测 ====================
+const HORSEMEN_MIN_MATCHES = 2;
+const HORSEMEN_STRONG_KEYWORD_LENGTH = 3;
+
+/**
+ * 单个短词（如“算了”“随便”）很容易在日常对话里误命中，
+ * 因此只有出现足够长的短语，或同一模式下命中两个不同线索，才判为出现；
+ * 蔑视类词汇本身即为侮辱，命中一个即可。
+ */
+function matchesHorseman(name, content, pattern) {
+  const matches = pattern.keywords.filter((kw) => content.includes(kw));
+  if (matches.length === 0) return false;
+  if (name === 'contempt') return true;
+  if (matches.some((kw) => kw.length >= HORSEMEN_STRONG_KEYWORD_LENGTH)) return true;
+  return matches.length >= HORSEMEN_MIN_MATCHES;
+}
+
 function detectGottmanPatterns(targetProfile, interactionLog) {
+  if (!targetProfile || typeof targetProfile !== 'object') return null;
+
   if (!targetProfile.conflict_patterns) {
     targetProfile.conflict_patterns = {
       detected: false,
@@ -855,28 +914,26 @@ function detectGottmanPatterns(targetProfile, interactionLog) {
   }
 
   const cp = targetProfile.conflict_patterns;
-  const recent = interactionLog.slice(-15);
+  const recent = (Array.isArray(interactionLog) ? interactionLog : []).slice(-15);
   let positiveCount = 0;
   let negativeCount = 0;
   const foundHorsemen = new Set();
   let floodCount = 0;
   let repairCount = 0;
-  let hardStartupCount = 0;
 
   for (const entry of recent) {
-    const content = entry.content || '';
+    const content = typeof entry?.content === 'string' ? entry.content : '';
 
-    for (const s of (entry.signals || [])) {
-      if (s.type === 'positive') positiveCount++;
-      if (s.type === 'negative') negativeCount++;
+    if (Array.isArray(entry?.signals)) {
+      for (const s of entry.signals) {
+        if (s?.type === 'positive') positiveCount++;
+        if (s?.type === 'negative') negativeCount++;
+      }
     }
 
     for (const [name, pattern] of Object.entries(GOTTMAN_HORSEMEN)) {
-      for (const kw of pattern.keywords) {
-        if (content.includes(kw)) {
-          foundHorsemen.add(name);
-          break;
-        }
+      if (matchesHorseman(name, content, pattern)) {
+        foundHorsemen.add(name);
       }
     }
 
@@ -889,8 +946,10 @@ function detectGottmanPatterns(targetProfile, interactionLog) {
     }
   }
 
-  const total = positiveCount + negativeCount || 1;
-  cp.positive_negative_ratio = positiveCount / Math.max(1, negativeCount);
+  const signalTotal = positiveCount + negativeCount;
+  cp.positive_negative_ratio = signalTotal === 0
+    ? null
+    : (negativeCount === 0 ? positiveCount : positiveCount / negativeCount);
   cp.horsemen_found = Array.from(foundHorsemen);
   cp.detected = cp.horsemen_found.length > 0;
   cp.flood_detected = floodCount > 0;
@@ -905,6 +964,7 @@ function detectGottmanPatterns(targetProfile, interactionLog) {
   }
 
   cp.last_updated = new Date().toISOString();
+  return cp;
 }
 
 function buildConflictInsight(conflict) {
@@ -922,7 +982,7 @@ function buildConflictInsight(conflict) {
   if (conflict.flood_detected) {
     parts.push('你的情绪压力水平很高，可能正处于"洪水状态"——在这个状态下理性判断会受到影响');
   }
-  if (conflict.positive_negative_ratio < 1.0) {
+  if (typeof conflict.positive_negative_ratio === 'number' && conflict.positive_negative_ratio < 1.0) {
     parts.push(`积极互动严重不足（比例 ${Math.round(conflict.positive_negative_ratio * 10) / 10}:1），建议先通过双方自愿的积极沟通改善氛围，再谈正事`);
   }
   return parts.join('；');
@@ -930,20 +990,23 @@ function buildConflictInsight(conflict) {
 
 // ==================== IPC 人际环模型：风格判定 ====================
 function analyzeIPCFromEntry(content) {
-  const result = { agency: 0, communion: 0, evidence: [] };
+  const text = typeof content === 'string' ? content : '';
+  if (!text) return null;
+
+  const result = { agency: 0, communion: 0, hasAgency: false, hasCommunion: false, evidence: [] };
 
   for (const kw of IPC_KEYWORDS.dominance.high) {
-    if (content.includes(kw)) { result.agency += 0.15; result.evidence.push('dominance_high'); }
+    if (text.includes(kw)) { result.agency += 0.15; result.hasAgency = true; result.evidence.push('dominance_high'); }
   }
   for (const kw of IPC_KEYWORDS.dominance.low) {
-    if (content.includes(kw)) { result.agency -= 0.15; result.evidence.push('dominance_low'); }
+    if (text.includes(kw)) { result.agency -= 0.15; result.hasAgency = true; result.evidence.push('dominance_low'); }
   }
 
   for (const kw of IPC_KEYWORDS.warmth.high) {
-    if (content.includes(kw)) { result.communion += 0.15; result.evidence.push('warmth_high'); }
+    if (text.includes(kw)) { result.communion += 0.15; result.hasCommunion = true; result.evidence.push('warmth_high'); }
   }
   for (const kw of IPC_KEYWORDS.warmth.low) {
-    if (content.includes(kw)) { result.communion -= 0.15; result.evidence.push('warmth_low'); }
+    if (text.includes(kw)) { result.communion -= 0.15; result.hasCommunion = true; result.evidence.push('warmth_low'); }
   }
 
   result.agency = Math.max(-1, Math.min(1, result.agency));
@@ -952,41 +1015,55 @@ function analyzeIPCFromEntry(content) {
   return result.evidence.length > 0 ? result : null;
 }
 
+/**
+ * 从完整互动日志重算 IPC 风格：只更新有信号的维度（缺信号的维度保持 0.5），
+ * 并且每次重算结果一致，避免同一批证据被反复叠加造成漂移。
+ */
 function updateIPCStyle(profile, interactionLog) {
-  if (!profile.ipc_style) {
-    profile.ipc_style = {
-      agency: 0.5,
-      communion: 0.5,
-      octant: 'neutral',
-      label: '中性平衡型',
-      confidence: 0,
-      last_updated: new Date().toISOString()
-    };
+  if (!profile || typeof profile !== 'object') return null;
+
+  const existing = profile.ipc_style;
+  const ipc = existing && typeof existing === 'object' ? existing : {
+    agency: 0.5,
+    communion: 0.5,
+    octant: 'neutral',
+    label: '中性平衡型',
+    confidence: 0,
+    last_updated: new Date().toISOString()
+  };
+
+  const log = Array.isArray(interactionLog) ? interactionLog : [];
+  let agencySum = 0;
+  let communionSum = 0;
+  let agencyCount = 0;
+  let communionCount = 0;
+  let sampleCount = 0;
+
+  for (const entry of log) {
+    const analysis = analyzeIPCFromEntry(entry?.content);
+    if (!analysis) continue;
+    sampleCount++;
+    if (analysis.hasAgency) { agencySum += analysis.agency; agencyCount++; }
+    if (analysis.hasCommunion) { communionSum += analysis.communion; communionCount++; }
   }
 
-  const ipc = profile.ipc_style;
-  const recent = interactionLog.slice(-20);
-  let updateCount = 0;
+  ipc.agency = agencyCount === 0
+    ? 0.5
+    : parseFloat(Math.max(0.1, Math.min(0.9, 0.5 + (agencySum / agencyCount) * 0.5)).toFixed(3));
+  ipc.communion = communionCount === 0
+    ? 0.5
+    : parseFloat(Math.max(0.1, Math.min(0.9, 0.5 + (communionSum / communionCount) * 0.5)).toFixed(3));
 
-  for (const entry of recent) {
-    const content = entry.content || '';
-    const analysis = analyzeIPCFromEntry(content);
-    if (analysis) {
-      const w = 0.15;
-      ipc.agency = parseFloat((ipc.agency * (1 - w) + ((analysis.agency + 1) / 2) * w).toFixed(3));
-      ipc.communion = parseFloat((ipc.communion * (1 - w) + ((analysis.communion + 1) / 2) * w).toFixed(3));
-      updateCount++;
-    }
-  }
+  ipc.confidence = parseFloat(Math.min(1, sampleCount * 0.1).toFixed(3));
+  ipc.source = 'interaction-report';
+  ipc.last_updated = new Date().toISOString();
 
-  if (updateCount > 0) {
-    ipc.confidence = Math.min(1, updateCount * 0.1);
-    ipc.last_updated = new Date().toISOString();
+  const octant = classifyIPCOctant(ipc.agency, ipc.communion);
+  ipc.octant = octant;
+  ipc.label = IPC_OCTANTS[octant].label;
 
-    const octant = classifyIPCOctant(ipc.agency, ipc.communion);
-    ipc.octant = octant;
-    ipc.label = IPC_OCTANTS[octant].label;
-  }
+  profile.ipc_style = ipc;
+  return ipc;
 }
 
 function classifyIPCOctant(agency, communion) {

@@ -120,14 +120,15 @@ const PROBE_QUESTIONS = {
 };
 
 function analyzeAnswer(content, dimension) {
+  const text = typeof content === 'string' ? content : '';
   if (dimension === 'interests') {
-    return { dimension, evidence: content, type: 'interests' };
+    return { dimension, evidence: text, type: 'interests' };
   }
   if (dimension === 'relationship_status') {
-    return { dimension, evidence: content, type: 'relationship_status' };
+    return { dimension, evidence: text, type: 'relationship_status' };
   }
   if (dimension === 'trust') {
-    return { dimension, evidence: content, type: 'trust' };
+    return { dimension, evidence: text, type: 'trust' };
   }
 
   const keywords = BIG_FIVE_KEYWORDS[dimension];
@@ -135,10 +136,10 @@ function analyzeAnswer(content, dimension) {
 
   let highScore = 0, lowScore = 0;
   for (const kw of keywords.high) {
-    if (content.includes(kw)) highScore++;
+    if (text.includes(kw)) highScore++;
   }
   for (const kw of keywords.low) {
-    if (content.includes(kw)) lowScore++;
+    if (text.includes(kw)) lowScore++;
   }
 
   if (highScore === 0 && lowScore === 0) return null;
@@ -147,7 +148,7 @@ function analyzeAnswer(content, dimension) {
     dimension,
     score: Math.max(0.1, Math.min(0.9, 0.5 + (highScore - lowScore) / ((highScore + lowScore) * 4))),
     confidence: Math.min(0.5, (highScore + lowScore) * 0.12),
-    evidence: content
+    evidence: text
   };
 }
 
@@ -167,8 +168,9 @@ function initProbingState() {
 }
 
 function buildDimensionQueue(targetProfile) {
+  const profile = targetProfile || {};
   const dimScores = BIG_FIVE_DIMS.map(dim => {
-    const trait = targetProfile.personality_clues?.big_five?.[dim];
+    const trait = profile.personality_clues?.big_five?.[dim];
     return {
       dim,
       confidence: trait?.confidence || 0,
@@ -186,8 +188,8 @@ function buildDimensionQueue(targetProfile) {
 }
 
 function getNextProbeQuestion(userData) {
-  const ps = userData.probing_state;
-  const tp = userData.target_profile;
+  const ps = userData?.probing_state;
+  const tp = userData?.target_profile || {};
 
   if (!ps || !ps.active) {
     return null;
@@ -266,9 +268,28 @@ function getNextProbeQuestion(userData) {
   return null;
 }
 
+/**
+ * 只读版本：在不修改用户画像的前提下，预演"下一个追问会是什么"。
+ * 策略生成（/report、/insight、/strategy）只能用它，避免悄悄消耗追问队列。
+ */
+function peekNextProbeQuestion(userData) {
+  const ps = userData?.probing_state;
+  if (!ps || !ps.active) return null;
+
+  const snapshot = JSON.parse(JSON.stringify(userData));
+  const question = getNextProbeQuestion(snapshot);
+  if (!question) return null;
+
+  return {
+    question,
+    dimension: snapshot.probing_state.current_dimension
+  };
+}
+
 function getFollowUpQuestion(userData, dimension) {
-  const ps = userData.probing_state;
-  const tp = userData.target_profile;
+  const ps = userData?.probing_state;
+  const tp = userData?.target_profile || {};
+  if (!ps) return null;
 
   if (dimension === 'interests' && PROBE_QUESTIONS.interests) {
     const questions = PROBE_QUESTIONS.interests.tier2;
@@ -286,7 +307,8 @@ function getFollowUpQuestion(userData, dimension) {
   const trait = tp.personality_clues?.big_five?.[dimension];
   if (trait && trait.confidence < TARGET_CONFIDENCE_THRESHOLD) {
     ps.current_tier = 2;
-    const questions = PROBE_QUESTIONS[dimension].tier2;
+    const questions = PROBE_QUESTIONS[dimension]?.tier2;
+    if (!Array.isArray(questions) || questions.length === 0) return null;
     return questions[ps.probing_history.length % questions.length];
   }
 
@@ -294,8 +316,8 @@ function getFollowUpQuestion(userData, dimension) {
 }
 
 function processProbeAnswer(userData, answer) {
-  const ps = userData.probing_state;
-  const tp = userData.target_profile;
+  const ps = userData?.probing_state;
+  const tp = userData?.target_profile || {};
 
   if (!ps || !ps.active) {
     return { message: '当前没有进行中的追问', probing_ended: true };
@@ -304,6 +326,8 @@ function processProbeAnswer(userData, answer) {
   const dimension = ps.current_dimension;
 
   const analysis = analyzeAnswer(answer, dimension);
+
+  if (!Array.isArray(ps.probing_history)) ps.probing_history = [];
 
   ps.probing_history.push({
     question: ps.last_question,
@@ -316,7 +340,7 @@ function processProbeAnswer(userData, answer) {
   ps.total_rounds++;
 
   if (analysis && analysis.type === 'interests') {
-    if (!tp.interests) tp.interests = [];
+    if (!Array.isArray(tp.interests)) tp.interests = [];
     const potentialInterests = extractInterestsFromAnswer(answer);
     for (const interest of potentialInterests) {
       if (!tp.interests.includes(interest)) {
@@ -324,8 +348,9 @@ function processProbeAnswer(userData, answer) {
       }
     }
   } else if (analysis && analysis.type === 'relationship_status') {
+    if (!tp.relationship_status) tp.relationship_status = { current: 'unknown', confidence: 0, evidence: [] };
     tp.relationship_status.confidence = Math.min(0.8, (tp.relationship_status.confidence || 0) + 0.2);
-    if (!tp.relationship_status.evidence) tp.relationship_status.evidence = [];
+    if (!Array.isArray(tp.relationship_status.evidence)) tp.relationship_status.evidence = [];
     tp.relationship_status.evidence.push(answer);
   } else if (analysis && analysis.type === 'trust') {
     if (!tp.trust_assessment) {
@@ -334,18 +359,23 @@ function processProbeAnswer(userData, answer) {
     tp.trust_assessment.confidence = Math.min(0.8, (tp.trust_assessment.confidence || 0) + 0.15);
     tp.trust_assessment.evidence_count = (tp.trust_assessment.evidence_count || 0) + 1;
   } else if (analysis && analysis.dimension) {
-    const trait = tp.personality_clues.big_five[analysis.dimension];
-    const totalEvidence = (trait.evidence?.length || 0) + 1;
-    trait.score = parseFloat(((trait.score * (trait.evidence?.length || 0) + analysis.score) / totalEvidence).toFixed(3));
-    trait.confidence = parseFloat(Math.min(1, trait.confidence + analysis.confidence).toFixed(3));
-    if (!trait.evidence) trait.evidence = [];
-    trait.evidence.push(analysis.evidence);
+    const trait = tp.personality_clues?.big_five?.[analysis.dimension];
+    if (trait) {
+      const totalEvidence = (trait.evidence?.length || 0) + 1;
+      trait.score = parseFloat(((trait.score * (trait.evidence?.length || 0) + analysis.score) / totalEvidence).toFixed(3));
+      trait.confidence = parseFloat(Math.min(1, trait.confidence + analysis.confidence).toFixed(3));
+      if (!Array.isArray(trait.evidence)) trait.evidence = [];
+      trait.evidence.push(analysis.evidence);
+    }
   }
 
   if (analysis && analysis.dimension && BIG_FIVE_DIMS.includes(analysis.dimension)) {
-    const trait = tp.personality_clues.big_five[analysis.dimension];
-    if (trait.confidence >= TARGET_CONFIDENCE_THRESHOLD) {
-      ps.completed_dimensions.push(analysis.dimension);
+    const trait = tp.personality_clues?.big_five?.[analysis.dimension];
+    if (trait && trait.confidence >= TARGET_CONFIDENCE_THRESHOLD) {
+      if (!Array.isArray(ps.completed_dimensions)) ps.completed_dimensions = [];
+      if (!ps.completed_dimensions.includes(analysis.dimension)) {
+        ps.completed_dimensions.push(analysis.dimension);
+      }
       ps.current_dimension = null;
     } else {
       const fq = getFollowUpQuestion(userData, analysis.dimension);
@@ -387,7 +417,10 @@ function processProbeAnswer(userData, answer) {
 }
 
 function startProbing(userData) {
-  if (!userData.probing_state) {
+  if (!userData || typeof userData !== 'object') {
+    return { started: false, message: '画像数据不可用' };
+  }
+  if (!userData.probing_state || typeof userData.probing_state !== 'object') {
     userData.probing_state = initProbingState();
   }
 
@@ -420,8 +453,9 @@ function startProbing(userData) {
 }
 
 function buildProbingSummary(userData) {
-  const tp = userData.target_profile;
-  const ps = userData.probing_state;
+  const tp = userData?.target_profile || {};
+  const ps = userData?.probing_state || {};
+  const history = Array.isArray(ps.probing_history) ? ps.probing_history : [];
 
   const parts = [];
 
@@ -459,16 +493,17 @@ function buildProbingSummary(userData) {
   return {
     big_five_summary: parts,
     interests: interestsNote,
-    total_questions: ps.probing_history.length,
-    probing_history: ps.probing_history.map(h => ({
-      question: h.question,
-      answer: h.answer,
-      dimension: h.dimension
+    total_questions: history.length,
+    probing_history: history.map(h => ({
+      question: h?.question,
+      answer: h?.answer,
+      dimension: h?.dimension
     }))
   };
 }
 
 function extractInterestsFromAnswer(answer) {
+  const text = typeof answer === 'string' ? answer : '';
   const interestKeywords = [
     '咖啡', '摄影', '拍照', '画画', '画', '瑜伽', '健身', '跑步', '游泳', '爬山',
     '烘焙', '做菜', '烹饪', '美食', '探店', '看展', '逛博物馆', '逛美术馆',
@@ -483,7 +518,7 @@ function extractInterestsFromAnswer(answer) {
 
   const found = [];
   for (const kw of interestKeywords) {
-    if (answer.includes(kw) && !found.includes(kw)) {
+    if (text.includes(kw) && !found.includes(kw)) {
       found.push(kw);
     }
   }
@@ -491,10 +526,10 @@ function extractInterestsFromAnswer(answer) {
 }
 
 function buildInferenceReport(userData) {
-  const tp = userData.target_profile;
-  const ps = userData.probing_state;
+  const tp = userData?.target_profile || {};
+  const ps = userData?.probing_state;
 
-  if (!ps || ps.probing_history.length === 0) {
+  if (!ps || !Array.isArray(ps.probing_history) || ps.probing_history.length === 0) {
     return null;
   }
 
@@ -529,6 +564,7 @@ module.exports = {
   startProbing,
   processProbeAnswer,
   getNextProbeQuestion,
+  peekNextProbeQuestion,
   analyzeAnswer,
   buildInferenceReport,
   buildProbingSummary,

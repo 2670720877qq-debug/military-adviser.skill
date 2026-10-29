@@ -7,8 +7,10 @@
 ## 脚本选择
 
 - TXT、CSV、HTML 微信导出：运行 `scripts/wechat_parser.py --file <path> --target <name>`。
-- DOCX：运行 `scripts/docx_parser.py --file <path> --target <name>`。
+- DOCX：运行 `scripts/docx_parser.py --file <path> --target <name>`；`--all` 可跳过目标过滤输出全文。
 - 已提取的纯文本：运行 `scripts/chat_analyzer.py --input <path> --target <name>`。
+
+`--target` 支持逗号分隔的别名（如 `"小美,小美同学"`）：先按完全同名匹配发言人，没有同名时才退化为包含匹配并在 stderr 提示。脚本会自动尝试 UTF-8（含 BOM）与 GB18030 解码，兼容 Windows 上的常见导出。
 
 脚本默认输出到标准输出。只有用户明确要求保存结果时才传 `--output`。DOCX 解析需要安装 `scripts/requirements.txt` 中的依赖。
 

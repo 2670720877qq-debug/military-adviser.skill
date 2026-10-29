@@ -18,7 +18,7 @@ info:
     底层为 Hill (2009) Helping Skills Theory。
     
     **注意：** 本服务只作为本地辅助工具，不具备公网多租户生产安全保证。
-  version: "3.0.0"
+  version: "3.0.1"
 
 servers:
   - url: http://127.0.0.1:3000/api/v1
@@ -65,6 +65,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WingmanResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
 
   /wingman/observe:
     post:
@@ -85,6 +89,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ObserveResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
 
   /wingman/insight:
     post:
@@ -108,6 +116,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WingmanResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
 
   /wingman/strategy:
     post:
@@ -128,6 +140,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StrategyResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
 
   /wingman/date-plan:
     post:
@@ -148,6 +164,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DatePlanResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /wingman/message-tips:
     post:
@@ -168,6 +186,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageTipsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
 
   /wingman/pep-talk:
     post:
@@ -188,6 +210,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PepTalkResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /wingman/analysis/trust:
     post:
@@ -210,6 +234,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TrustAnalysisResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /wingman/analysis/conflict:
     post:
@@ -232,6 +258,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ConflictAnalysisResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /wingman/analysis/ipc:
     post:
@@ -254,12 +282,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IPCAnalysisResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /wingman/profile:
     get:
       tags: [Profile]
       summary: 获取完整画像
-      description: 查看你和对方双方的完整画像状态。
+      description: |
+        查看你和对方双方的完整画像状态。
+        只读接口不会创建画像记录：从未写入过的 user_id 返回默认画像，但不会落盘。
       operationId: getProfile
       parameters:
         - name: user_id
@@ -270,6 +302,12 @@ paths:
       responses:
         "200":
           description: 完整画像
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
     delete:
       tags: [Profile]
       summary: 删除画像及记录
@@ -284,6 +322,12 @@ paths:
       responses:
         "200":
           description: 删除结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /wingman/export:
     get:
@@ -300,14 +344,20 @@ paths:
       responses:
         "200":
           description: 完整记录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
-          description: 画像不存在
+          $ref: "#/components/responses/ProfileNotFound"
 
   /wingman/update-target:
     put:
       tags: [Profile]
       summary: 更新目标画像
-      description: 手动更新对方的信息（兴趣、偏好等）。
+      description: 手动更新对方的信息（兴趣、偏好等）。未知的偏好键会自动创建。
       operationId: updateTargetProfile
       requestBody:
         required: true
@@ -315,6 +365,15 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/UpdateTargetRequest"
+      responses:
+        "200":
+          description: 更新结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateTargetResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /wingman/history:
     get:
@@ -330,14 +389,26 @@ paths:
             $ref: "#/components/schemas/UserId"
         - name: limit
           in: query
+          description: 返回条数，超出 100 时按 100 处理；非法值返回 400。
           schema:
             type: integer
             default: 20
+            minimum: 1
+            maximum: 100
         - name: keyword
           in: query
           schema:
             type: string
             maxLength: 10000
+      responses:
+        "200":
+          description: 互动历史
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /wingman/probe/start:
     post:
@@ -369,6 +440,12 @@ paths:
       responses:
         "200":
           description: 追问已启动
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeStartResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /wingman/probe/answer:
     post:
@@ -388,6 +465,12 @@ paths:
       responses:
         "200":
           description: 追问结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeAnswerResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /wingman/probe/status:
     post:
@@ -404,6 +487,12 @@ paths:
       responses:
         "200":
           description: 追问状态
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeStatusResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /wingman/probe/stop:
     post:
@@ -417,6 +506,15 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/ProbeStopRequest"
+      responses:
+        "200":
+          description: 停止结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeStopResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
 components:
   schemas:
@@ -438,8 +536,11 @@ components:
           description: 汇报内容（自然语言）
         category:
           type: string
-          enum: [report, observation, conflict, milestone]
+          enum: [report, observation, conflict, milestone, update]
           default: report
+          description: |
+            互动分类。除内部查询外，所有分类都会写入互动记录并参与信号分析；
+            `observation` 等分类不再被静默忽略。
 
     ObserveRequest:
       type: object
@@ -521,6 +622,15 @@ components:
           type: integer
         tone_hint:
           type: string
+        trust:
+          type: object
+          nullable: true
+        conflict:
+          type: object
+          nullable: true
+        ipc:
+          type: object
+          nullable: true
 
     SignalAnalysis:
       type: object
@@ -658,7 +768,7 @@ components:
 
     UpdateTargetRequest:
       type: object
-      required: [user_id]
+      required: [user_id, updates]
       properties:
         user_id:
           $ref: "#/components/schemas/UserId"
@@ -675,6 +785,19 @@ components:
                 type: string
             preferences:
               type: object
+              description: 值为字符串或字符串数组；未知键会自动创建并写入。
+
+    UpdateTargetResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        updated_fields:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
 
     AnalysisRequest:
       type: object
@@ -749,6 +872,8 @@ components:
               type: integer
             positive_negative_ratio:
               type: number
+              nullable: true
+              description: 没有任何正向或负向信号时为 null（不再伪造成 0）。
         advice:
           type: array
           items:
@@ -756,6 +881,9 @@ components:
 
     IPCAnalysisResponse:
       type: object
+      description: |
+        基于用户报告中的互动描述估算的互动风格。日志记录的是用户叙述，
+        user_ipc 与 target_ipc 反映同一份描述，不代表对对方的独立测量。
       properties:
         status:
           type: string
@@ -833,3 +961,190 @@ components:
       properties:
         user_id:
           $ref: "#/components/schemas/UserId"
+
+    ProfileResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        user_id:
+          $ref: "#/components/schemas/UserId"
+        stage:
+          type: string
+          enum: [exploration, comforting, action]
+        user_profile:
+          type: object
+        target_profile:
+          type: object
+          properties:
+            name:
+              type: string
+            basic_info:
+              type: object
+            personality_clues:
+              type: object
+            interests:
+              type: array
+              items:
+                type: string
+            known_preferences:
+              type: object
+            _inferred_love_language:
+              type: string
+              nullable: true
+        signals:
+          $ref: "#/components/schemas/SignalAnalysis"
+        blank_spots:
+          type: array
+          items:
+            type: string
+        interaction_count:
+          type: integer
+        strategy_session_count:
+          type: integer
+        updated_at:
+          type: string
+
+    HistoryResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        interactions:
+          type: array
+          items:
+            type: object
+        recent_strategy_sessions:
+          type: array
+          items:
+            type: object
+
+    ExportResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        data:
+          type: object
+          description: 原始用户记录（内存或文件存储中的原始 JSON）。
+
+    DeleteResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        deleted:
+          type: boolean
+
+    ProbeStartResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        probing_started:
+          type: boolean
+        first_question:
+          type: string
+        current_dimension:
+          type: string
+          nullable: true
+        total_gaps:
+          type: integer
+        profile_complete:
+          type: boolean
+        message:
+          type: string
+
+    ProbeAnswerResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        probing_ended:
+          type: boolean
+        next_question:
+          type: string
+        follow_up:
+          type: boolean
+        question:
+          type: string
+        current_dimension:
+          type: string
+          nullable: true
+        dimension_confidence:
+          type: number
+        progress:
+          type: object
+        summary:
+          type: object
+          nullable: true
+        message:
+          type: string
+
+    ProbeStatusResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        probing_active:
+          type: boolean
+        phase:
+          type: string
+        current_dimension:
+          type: string
+          nullable: true
+        current_tier:
+          type: integer
+        total_rounds:
+          type: integer
+        max_rounds:
+          type: integer
+        last_question:
+          type: string
+        completed_dimensions:
+          type: array
+          items:
+            type: string
+        dimension_queue:
+          type: array
+          items:
+            type: string
+        probing_history:
+          type: array
+          items:
+            type: object
+        inference_report:
+          type: object
+          nullable: true
+        message:
+          type: string
+
+    ProbeStopResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        message:
+          type: string
+        probing_history_count:
+          type: integer
+
+  responses:
+    BadRequest:
+      description: 请求参数不合法（字段类型、枚举、JSON 解析或 user_id 格式）
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    PayloadTooLarge:
+      description: 请求体或文本字段超出限制
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ProfileNotFound:
+      description: 画像不存在
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

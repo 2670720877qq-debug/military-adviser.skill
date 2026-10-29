@@ -1,12 +1,12 @@
 {
   "name": "wingman-military-adviser",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "标准 Relationship Adviser SKILL 的可选本地画像与规则分析工具。",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node tests/run.js && node --test tests/api.test.js tests/storage.test.js && python tests/chat-analyzer.test.py",
+    "test": "node tests/run.js && node --test tests/api.test.js tests/storage.test.js tests/engine.test.js tests/legacy.test.js tests/http.test.js && python tests/chat-analyzer.test.py && python tests/parsers.test.py",
     "package:skill": "node scripts/package-skill.js"
   },
   "keywords": [

@@ -23,8 +23,11 @@ import re
 import sys
 import json
 import argparse
+import importlib.util
 from pathlib import Path
 from collections import Counter
+
+from _textio import read_text_auto, safe_print, write_text_utf8
 
 
 BIG_FIVE_KEYWORDS = {
@@ -90,7 +93,7 @@ EMOJI_PATTERN = re.compile(
     r"|[\u00A9\u00AE\u2122\u3030\u303D\u24C2])"
     r"(?:\uFE0F|\uFE0E)?"
     r"|[0-9#*](?:\uFE0F)?\u20E3"
-    r"|\[[^\[\]\r\n]{1,20}\]"
+    r"|\[(?:表情|动画表情|图片|语音|视频|文件|位置|名片|链接|红包|转账|撤回了一条消息)\]"
 )
 
 
@@ -157,7 +160,9 @@ def analyze_emotional_patterns(messages):
                     "累", "无语", "呵呵", "崩溃", "受不了", "哭", "不开心"]
 
     for msg in messages:
-        content = msg["content"] if isinstance(msg, dict) else msg
+        content = msg.get("content", "") if isinstance(msg, dict) else msg
+        if not isinstance(content, str):
+            content = str(content)
         pos = sum(content.count(kw) for kw in pos_keywords)
         neg = sum(content.count(kw) for kw in neg_keywords)
 
@@ -306,16 +311,13 @@ def format_report(target_name, big_five, interests, emotional, speaking, love_la
     return "\n".join(lines)
 
 
-def safe_print(text):
-    try:
-        print(text)
-    except UnicodeEncodeError:
-        print(text.encode("utf-8", errors="replace").decode("utf-8", errors="replace"))
-
-
 def load_raw_target_text(file_path, target_name):
-    suffix = file_path.suffix.lower()
+    """解析原始聊天文件，返回（目标人物消息内容列表, 消息条数）。"""
+    suffix = Path(file_path).suffix.lower()
+
     if suffix == ".docx":
+        if importlib.util.find_spec("docx") is None:
+            raise ValueError("解析 DOCX 需要安装 python-docx：pip install python-docx")
         from docx_parser import extract_paragraphs, parse_by_pattern
         messages = parse_by_pattern(extract_paragraphs(file_path), target_name)
     else:
@@ -329,7 +331,7 @@ def load_raw_target_text(file_path, target_name):
 
     if not messages:
         raise ValueError(f"未找到目标人物“{target_name}”的消息")
-    return "\n".join(message["content"] for message in messages), len(messages)
+    return [message["content"] for message in messages], len(messages)
 
 
 def main():
@@ -348,23 +350,29 @@ def main():
         print("错误：必须指定 --input 或 --file", file=sys.stderr)
         sys.exit(1)
 
-    if args.input:
-        text = Path(args.input).read_text(encoding="utf-8")
-        message_count = len([l for l in text.split("\n") if l.strip()])
-    else:
-        file_path = Path(args.file)
-        if not file_path.exists():
-            print(f"错误：文件不存在 {file_path}", file=sys.stderr)
-            sys.exit(1)
-        try:
-            text, message_count = load_raw_target_text(file_path, args.target)
-        except ValueError as error:
-            print(f"错误：{error}", file=sys.stderr)
-            sys.exit(1)
+    try:
+        if args.input:
+            input_path = Path(args.input)
+            if not input_path.exists():
+                print(f"错误：文件不存在 {input_path}", file=sys.stderr)
+                sys.exit(1)
+            raw_text = read_text_auto(input_path)
+            texts = [line.strip() for line in raw_text.split("\n") if line.strip()]
+            message_count = len(texts)
+        else:
+            file_path = Path(args.file)
+            if not file_path.exists():
+                print(f"错误：文件不存在 {file_path}", file=sys.stderr)
+                sys.exit(1)
+            texts, message_count = load_raw_target_text(file_path, args.target)
+    except (ValueError, OSError) as error:
+        print(f"错误：{error}", file=sys.stderr)
+        sys.exit(1)
 
+    text = "\n".join(texts)
     big_five = analyze_big_five(text)
     interests = analyze_interests(text)
-    emotional = analyze_emotional_patterns(text)
+    emotional = analyze_emotional_patterns(texts)
     speaking = analyze_speaking_style(text)
     love_lang = analyze_love_language(text)
 
@@ -382,7 +390,11 @@ def main():
         output = format_report(args.target, big_five, interests, emotional, speaking, love_lang, message_count)
 
     if args.output:
-        Path(args.output).write_text(output, encoding="utf-8")
+        try:
+            write_text_utf8(args.output, output)
+        except OSError as error:
+            print(f"错误：无法写入 {args.output}（{error}）", file=sys.stderr)
+            sys.exit(1)
         safe_print(f"分析报告已输出到 {args.output}")
     else:
         safe_print(output)

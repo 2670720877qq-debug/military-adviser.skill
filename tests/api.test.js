@@ -7,6 +7,8 @@ let baseUrl;
 let server;
 
 before(async () => {
+  // 断言依赖"默认不授权跨域"，先清掉外部环境可能设置的允许列表。
+  delete process.env.WINGMAN_CORS_ORIGINS;
   const app = createApp();
   await new Promise((resolve) => {
     server = app.listen(0, '127.0.0.1', resolve);

@@ -1,8 +1,8 @@
 # 恋爱军师（Wingman SKILL）
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-3.0.0-blue" alt="version 3.0.0">
-  <img src="https://img.shields.io/badge/released-2026--08--10-informational" alt="released 2026-08-10">
+  <img src="https://img.shields.io/badge/version-3.0.1-blue" alt="version 3.0.1">
+  <img src="https://img.shields.io/badge/released-2026--10--29-informational" alt="released 2026-10-29">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license MIT">
   <img src="https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen" alt="Node.js 18 or newer">
 </p>
@@ -16,7 +16,7 @@
   <b>拒绝网络鸡汤和操控套路，只给尊重边界、基于证据、能够执行的建议。</b>
 </p>
 
-更新记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本：`3.0.0`（2026-08-10）。
+更新记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本：`3.0.1`（2026-10-29）。
 
 ## 项目简介
 
@@ -96,7 +96,17 @@ $env:WINGMAN_DATA_DIR='D:\wingman-private-data'
 npm start
 ```
 
-现有 JSON 用户画像格式保持兼容。API 支持完整导出和删除：
+现有 JSON 用户画像格式保持兼容：旧版画像在读取时会自动补齐当前结构（缺失的大五维度、trust/conflict/ipc、probing_state 等），补齐结果在下一次写入时落盘。首次升级前建议备份 `WINGMAN_DATA_DIR`。
+
+### 3.0.1 行为说明
+
+- 非法 JSON、字段类型错误、越界 `limit` 返回 400，而不是 500 或静默空结果。
+- `GET /profile`、`GET /history`、`POST /probe/status` 等只读接口不会隐式创建画像。
+- 信任（ABI）与 IPC 分数改为按完整互动日志重算：只更新有证据的维度，重复调用结果一致。
+- 没有互动证据时，冲突分析的 `positive_negative_ratio` 返回 `null`，不再伪造成 `0`。
+- 旧的 `tools/` 脚本副本已移除，唯一来源是 `skills/relationship-adviser/scripts/`。
+
+API 支持完整导出和删除：
 
 ```text
 GET    /api/v1/wingman/export?user_id=<id>
@@ -121,7 +131,7 @@ npm test
 npm run package:skill
 ```
 
-`npm test` 会运行原有 API 集成场景以及存储、安全和隐私测试。`npm run package:skill` 生成 `dist/relationship-adviser/` 发布目录，其中只包含标准技能运行文件。
+`npm test` 会运行 API 集成场景、Node 单元测试（存储、引擎、旧画像兼容、HTTP 校验）以及 Python 脚本测试（分析器、TXT/CSV/HTML/DOCX 解析）。`npm run package:skill` 生成 `dist/relationship-adviser/` 发布目录，其中只包含标准技能运行文件。
 
 技能结构可使用官方 Skill Creator 验证器检查：
 
